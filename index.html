@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>躯壳观测台 · 三套移动端 Three.js Demo 对比</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: #090d14; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex; flex-direction: column; align-items: center; padding: 36px 18px;
+    }
+    .header { text-align: center; max-width: 760px; margin-bottom: 28px; }
+    .badge {
+      display: inline-block; font-size: 11px; letter-spacing: 1px; color: #38bdf8;
+      border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.1);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    p { margin: 0; font-size: 13px; color: #94a3b8; line-height: 1.6; }
+
+    .grid {
+      width: 100%; max-width: 1040px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px;
+    }
+    .card {
+      border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+      text-decoration: none; color: inherit; border: 1px solid rgba(255,255,255,0.1);
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+    }
+    .card:hover { transform: translateY(-4px); }
+
+    .card-a { background: linear-gradient(160deg, #0b192c 0%, #070c14 100%); border-color: rgba(56,189,248,0.35); }
+    .card-a:hover { border-color: #38bdf8; box-shadow: 0 14px 40px rgba(56,189,248,0.18); }
+
+    .card-b { background: linear-gradient(160deg, #25131f 0%, #0e080c 100%); border-color: rgba(224,190,120,0.35); }
+    .card-b:hover { border-color: #e0be78; box-shadow: 0 14px 40px rgba(224,190,120,0.18); }
+
+    .card-c { background: linear-gradient(160deg, #f8fafc 0%, #e8eef6 100%); color: #0f172a; border-color: #cbd5e1; }
+    .card-c:hover { border-color: #2563eb; box-shadow: 0 14px 40px rgba(37,99,235,0.16); }
+    .card-c .desc, .card-c li { color: #475569; }
+
+    .card-d { background: linear-gradient(160deg, #f4ead2 0%, #dcc7a1 100%); color: #2b1c12; border-color: #9e2a2b; }
+    .card-d:hover { border-color: #9e2a2b; box-shadow: 0 14px 40px rgba(158,42,43,0.28); }
+    .card-d .desc, .card-d li { color: #5b4331; }
+    .card-d .cta { background: #9e2a2b; color: #fdf6e9; }
+
+    .tag { font-size: 11px; font-weight: 700; opacity: 0.85; letter-spacing: .5px; }
+    .title { font-size: 19px; font-weight: 700; margin: 0; }
+    .desc { font-size: 13px; color: #94a3b8; line-height: 1.55; margin: 0; }
+    ul { margin: 0; padding-left: 18px; font-size: 12px; color: #cbd5e1; line-height: 1.7; }
+    .cta {
+      margin-top: auto; padding: 10px 14px; border-radius: 10px; text-align: center;
+      font-size: 13px; font-weight: 700;
+    }
+    .card-a .cta { background: #38bdf8; color: #04101d; }
+    .card-b .cta { background: #e0be78; color: #1b1008; }
+    .card-c .cta { background: #0f172a; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="badge">MOBILE-FIRST · THREE.JS X-RAY · SILLYTAVERN READY</span>
+    <h1>躯壳观测台 · 3 套移动端设计方向 Demo</h1>
+    <p>三套方案均已加载本地 FBX 模型，内置 11 主部位 + 12 次级热点双层防拥挤展开、33+ 轨档位与分页、9 组词条增删、脑部/咽喉/胃/子宫透视联动，以及 SillyTavern 状态同步导出。</p>
+  </div>
+
+  <div class="grid">
+    <a class="card card-d" href="./demo-d-codex.html">
+      <div class="tag" style="color:#9e2a2b">CUSTOM · DA VINCI ARCANE CODEX ★</div>
+      <h2 class="title">魔导羊皮纸 · 古代躯壳实验录</h2>
+      <p class="desc">定制方向：达·芬奇铁胆墨水排线素描人偶 + 维特鲁威炼金比例框 + 朱砂批注与火漆封存。</p>
+      <ul>
+        <li>3D 模型以定制手绘墨线与交叉排线着色器渲染在羊皮纸上</li>
+        <li>切入脑域/子宫/胃/咽喉时化作硫酸纸轮廓并启阵透视</li>
+        <li>新增「古代手稿记录体」SillyTavern 导出与火漆印章词条</li>
+      </ul>
+      <div class="cta">打开魔导羊皮纸实验录 →</div>
+    </a>
+
+    <a class="card card-a" href="./demo-a-cyber.html">
+      <div class="tag" style="color:#38bdf8">DIRECTION A · CYBER BIO-CONSOLE</div>
+      <h2 class="title">全息躯壳 · 生物透视终端</h2>
+      <p class="desc">上 42% 全息扫描视窗 + 下 58% 战术状态编辑器。适合喜欢高精度仪器感、透视分层清晰的体验。</p>
+      <ul>
+        <li>冰蓝菲涅尔扫描躯壳，一键切换「外壳 / 透视 / 内构」</li>
+        <li>切到常识（脑部）/ 子宫 / 胃 / 咽喉自动聚焦并点亮内构</li>
+        <li>大触控分段档位条 + 底部 ST 变更队列条</li>
+      </ul>
+      <div class="cta">打开方向 A Demo →</div>
+    </a>
+
+    <a class="card card-b" href="./demo-b-arcane.html">
+      <div class="tag" style="color:#e0be78">DIRECTION B · ARCANE GRIMOIRE</div>
+      <h2 class="title">魔导琉璃人偶 · 暗黑典籍</h2>
+      <p class="desc">全屏琉璃人偶舞台 + 三段吸附底部抽屉（收起 / 编辑 / 全展），专为角色扮演氛围与大词库检索打造。</p>
+      <ul>
+        <li>黑曜石琉璃人偶 + 暖金/绯红内视法印</li>
+        <li>支持「收起 / 编辑 / 全展」三段切换与纯净鉴赏模式</li>
+        <li>阶梯铭文档位 + 状态词库实时搜索与铭刻新增</li>
+      </ul>
+      <div class="cta">打开方向 B Demo →</div>
+    </a>
+
+    <a class="card card-c" href="./demo-c-minimal.html">
+      <div class="tag" style="color:#2563eb">DIRECTION C · MINIMAL LAYER DECK</div>
+      <h2 class="title">极简手账 · 局部透视切层台</h2>
+      <p class="desc">清爽浅色影棚卡片流，3D 示意窗可一键折叠，专为高频修改数值、高频增删词条的效率党设计。</p>
+      <ul>
+        <li>哑光素白人偶，进入透视栏位时自动切入透明内构窗</li>
+        <li>3D 视窗一键折叠腾出整屏，支持 ±5 步进与数字直输</li>
+        <li>已激活词条置顶点击即删 + 回车秒增 + 一键复制 ST 块</li>
+      </ul>
+      <div class="cta">打开方向 C Demo →</div>
+    </a>
+  </div>
+</body>
+</html>

@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>魔导躯壳观测录</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-outer: #221710;
+      --paper-light: #f4ead2;
+      --paper-mid: #eadbc0;
+      --paper-deep: #dcc7a1;
+      --card-bg: rgba(249, 242, 226, 0.82);
+      --ink: #2b1c12;
+      --ink-soft: #634935;
+      --ink-faint: rgba(74, 51, 34, 0.25);
+      --vermilion: #9e2a2b;
+      --vermilion-soft: rgba(158, 42, 43, 0.11);
+      --lapis: #1e4e79;
+      --lapis-soft: rgba(30, 78, 121, 0.11);
+      --amethyst: #6b21a8;
+      --amethyst-soft: rgba(107, 33, 168, 0.13);
+      --gold: #9a6b16;
+      --font-serif: "Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+      --font-mono: ui-monospace, "Courier New", Consolas, monospace;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; background: var(--bg-outer);
+      color: var(--ink); font-family: var(--font-serif); overflow: hidden;
+    }
+
+    .shell-wrap {
+      height: 100dvh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 25%, #3d2c20 0%, #1a120d 75%);
+    }
+
+    .phone {
+      width: 100%; max-width: 426px; height: min(880px, calc(100dvh - 20px));
+      background:
+        radial-gradient(ellipse at 50% 20%, rgba(255,250,238,0.55) 0%, transparent 65%),
+        radial-gradient(ellipse at 50% 50%, var(--paper-light) 35%, var(--paper-deep) 100%);
+      border: 2px solid #6b4e35; border-radius: 24px; overflow: hidden;
+      display: flex; flex-direction: column; position: relative;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.72), inset 0 0 42px rgba(99,66,38,0.28);
+    }
+    .phone::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 20; opacity: 0.2;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    }
+    @media (max-width: 480px) {
+      .phone { max-width: 100%; height: 100dvh; border-radius: 0; border: none; }
+    }
+
+    /* 顶部：品牌 + GM/玩家双模式 + 六意图催眠 + 五板块导航 */
+    .codex-header {
+      background: rgba(232,216,184,0.94); border-bottom: 2px double rgba(74,51,34,0.55);
+      padding: 7px 9px 6px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; z-index: 12;
+    }
+    .header-row1 { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .brand-mini { display: flex; align-items: baseline; gap: 5px; }
+    .brand-mini b { font-size: 13px; letter-spacing: 0.6px; }
+    .header-tools { display: flex; align-items: center; gap: 5px; }
+
+    .mode-switch {
+      display: flex; background: rgba(249,242,226,0.88); border: 1px solid rgba(74,51,34,0.42);
+      border-radius: 999px; padding: 1px;
+    }
+    .ms-btn {
+      border: none; background: transparent; color: var(--ink-soft); font-family: var(--font-serif);
+      font-size: 10px; font-weight: 700; padding: 2.5px 7px; border-radius: 999px; cursor: pointer;
+    }
+    .ms-btn.is-active { background: var(--ink); color: var(--paper-light); }
+    .ms-btn[data-mode="gm"].is-active { background: var(--vermilion); color: #fff; }
+
+    .hypno-pill {
+      border: 1px solid var(--amethyst); background: var(--amethyst-soft); color: var(--amethyst);
+      font-family: var(--font-serif); font-size: 10px; font-weight: 700; padding: 3px 8px;
+      border-radius: 999px; cursor: pointer; display: flex; align-items: center; gap: 3px;
+    }
+    .hypno-pill.has-active { background: var(--amethyst); color: #fff; box-shadow: 0 0 8px rgba(107,33,168,0.35); }
+
+    .drawer-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .dn-btn {
+      border: 1px solid rgba(74,51,34,0.38); background: rgba(249,242,226,0.72);
+      color: var(--ink-soft); font-family: var(--font-serif); font-size: 11.5px; font-weight: 700;
+      padding: 5px 2px; border-radius: 4px; cursor: pointer; text-align: center; transition: .15s;
+    }
+    .dn-btn.is-active { background: var(--ink); color: var(--paper-light); border-color: var(--ink); }
+
+    /* 3D 达·芬奇手绘舞台（清爽减噪：去除冗余手动画风按钮） */
+    .codex-stage {
+      position: relative; height: 37%; min-height: 114px; flex-shrink: 0;
+      border-bottom: 2px double rgba(74, 51, 34, 0.55);
+      transition: height 0.25s ease; overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, rgba(255,248,232,0.5) 0%, rgba(212,188,148,0.35) 100%);
+    }
+    .codex-stage.is-compact { height: 114px; }
+    .codex-stage.is-hidden { display: none; }
+    .codex-stage::after { content: ""; position: absolute; inset: 5px; pointer-events: none; z-index: 3; border: 1px solid rgba(74, 51, 34, 0.22); }
+    .canvas-host { position: absolute; inset: 0; z-index: 2; }
+    .vitruvian-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: 0.7; transition: opacity .35s; }
+    .codex-stage.is-xray-active .vitruvian-bg { opacity: 0.92; }
+    .rune-ring-spin { transform-origin: 200px 162px; animation: slowSpin 96s linear infinite; }
+    .inner-star-spin { transform-origin: 200px 162px; animation: slowSpinRev 140s linear infinite; }
+    .codex-stage.is-xray-active .arcane-pulse { stroke: #9e2a2b; opacity: 0.88; filter: drop-shadow(0 0 4px rgba(158,42,43,0.55)); }
+    @keyframes slowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes slowSpinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+    .folio-top {
+      position: absolute; top: 8px; left: 10px; right: 10px; z-index: 8;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    .folio-top > * { pointer-events: auto; }
+    .stage-status-chip {
+      background: rgba(244,234,210,0.88); border: 1px solid rgba(74,51,34,0.42);
+      padding: 2.5px 7px; border-radius: 3px; font-size: 10px; font-weight: 700; color: var(--ink);
+    }
+    .fold-btn {
+      border: 1px solid rgba(74,51,34,0.42); background: rgba(244,234,210,0.9);
+      color: var(--ink); font-family: var(--font-serif); font-size: 10px; font-weight: 700;
+      padding: 2.5px 8px; border-radius: 3px; cursor: pointer;
+    }
+
+    .xray-stamp {
+      position: absolute; left: 10px; bottom: 8px; z-index: 8; pointer-events: none;
+      display: none; background: rgba(244,234,210,0.92);
+      border: 1.5px solid var(--vermilion); border-left: 4px solid var(--vermilion);
+      padding: 3px 7px; border-radius: 3px;
+    }
+    .xray-stamp.is-show { display: block; }
+    .xs-t { font-size: 10.5px; font-weight: 700; color: var(--vermilion); }
+    .xs-s { font-family: var(--font-mono); font-size: 8.5px; color: var(--ink-soft); }
+
+    .seal-rail { position: absolute; right: 9px; bottom: 8px; z-index: 8; display: flex; flex-direction: column; gap: 3px; }
+    .seal-jump {
+      border: 1px solid rgba(74,51,34,0.45); background: rgba(244,234,210,0.88);
+      color: var(--ink); font-family: var(--font-serif); font-size: 10px; font-weight: 700;
+      padding: 2px 6px; border-radius: 3px; cursor: pointer; display: flex; align-items: center; gap: 3px;
+    }
+    .seal-jump .sym { color: var(--vermilion); }
+    .seal-jump.is-active { background: var(--vermilion); border-color: var(--vermilion); color: #fdf6e9; }
+
+    /* 3D 热点 */
+    .hs-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+    .hs-dot { position: absolute; pointer-events: auto; border: none; background: transparent; display: flex; align-items: center; gap: 3px; cursor: pointer; padding: 2px; }
+    .hs-core { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); border: 1.5px solid var(--paper-light); box-shadow: 0 0 0 1px var(--ink); }
+    .hs-sub .hs-core { width: 6px; height: 6px; background: var(--lapis); transform: rotate(45deg); border-radius: 0; }
+    .hs-label { font-family: var(--font-serif); font-size: 10px; font-weight: 700; color: var(--ink); background: rgba(244,234,210,0.88); border: 1px solid rgba(74,51,34,0.45); border-radius: 2px; padding: 0 4px; white-space: nowrap; }
+    .hs-dot.is-active .hs-core { background: var(--vermilion); transform: scale(1.3); }
+    .hs-dot.is-active .hs-label { background: var(--vermilion); color: #fdf6e9; border-color: var(--vermilion); }
+
+    /* 11 主部位紧凑双行格（免横向滚动，一屏直达全部部位） */
+    .zone-index {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+      padding: 6px 10px; flex-shrink: 0;
+      border-bottom: 1px solid var(--ink-faint); background: rgba(232,216,184,0.68); z-index: 6;
+    }
+    .zone-index.is-hidden { display: none; }
+    .zi-tab {
+      border: 1px solid rgba(74,51,34,0.35); background: rgba(249,242,226,0.78);
+      color: var(--ink-soft); font-family: var(--font-serif); font-size: 11px; font-weight: 700;
+      padding: 4px 2px; border-radius: 3px; cursor: pointer; position: relative;
+      display: flex; align-items: center; justify-content: center; gap: 2px; white-space: nowrap;
+    }
+    .zi-tab.is-span2 { grid-column: span 2; }
+    .zi-tab.is-active { background: var(--ink); color: var(--paper-light); border-color: var(--ink); }
+    .zi-sigil-dot {
+      position: absolute; top: 1px; right: 2px; font-size: 8px; color: var(--amethyst); line-height: 1;
+    }
+    .zi-tab.is-active .zi-sigil-dot { color: #e9d5ff; }
+    .zi-mod-dot {
+      position: absolute; bottom: 1px; left: 2px; font-size: 8.5px; color: var(--gold); line-height: 1; font-weight: 700;
+    }
+    .zi-tab.is-active .zi-mod-dot { color: #fde68a; }
+
+    /* 古铜鎏金永久躯壳改造卡 */
+    .mod-card {
+      background: rgba(154,107,22,0.08); border: 1px solid rgba(154,107,22,0.45);
+      border-left: 3.5px solid var(--gold); border-radius: 4px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .mod-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+      padding: 6px 8px; background: rgba(251,245,230,0.92); border: 1px solid rgba(154,107,22,0.3);
+      border-radius: 3px; font-size: 11px; line-height: 1.48;
+    }
+    .mod-btn {
+      border: 1px solid var(--gold); background: rgba(154,107,22,0.14); color: #78500b;
+      font-family: var(--font-serif); font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .mod-btn:hover { background: var(--gold); color: #fff; }
+    textarea.ink-input { resize: vertical; min-height: 54px; line-height: 1.45; }
+
+    /* 局部刻印紫晶卡片与条文 */
+    .sigil-card {
+      background: rgba(107,33,168,0.06); border: 1px solid rgba(107,33,168,0.38);
+      border-left: 3.5px solid var(--amethyst); border-radius: 4px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .sigil-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+      padding: 5px 7px; background: rgba(249,242,226,0.86); border: 1px solid rgba(107,33,168,0.25);
+      border-radius: 3px; font-size: 11px; line-height: 1.45;
+    }
+    .sigil-btn {
+      border: 1px solid var(--amethyst); background: var(--amethyst-soft); color: var(--amethyst);
+      font-family: var(--font-serif); font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .sigil-btn:hover { background: var(--amethyst); color: #fff; }
+
+    /* 主内容滚动区 */
+    .ledger { flex: 1; overflow-y: auto; padding: 9px 11px 74px; display: flex; flex-direction: column; gap: 9px; position: relative; z-index: 6; scrollbar-width: thin; scrollbar-color: rgba(99,73,53,0.35) transparent; }
+
+    /* 卡片与两列紧凑摘要 */
+    .folio-card { background: var(--card-bg); border: 1px solid rgba(74,51,34,0.42); border-radius: 4px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 2px 5px rgba(43,28,18,0.05); }
+    .folio-card.is-surface { border-left: 3.5px solid var(--lapis); }
+    .folio-card.is-inner { border-left: 3.5px solid var(--vermilion); background: rgba(252,243,232,0.88); }
+    .folio-card.is-hook { border: 1.5px dashed var(--amethyst); background: rgba(107,33,168,0.06); }
+    .fc-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-bottom: 1px dashed rgba(74,51,34,0.22); padding-bottom: 5px; }
+    .fc-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .fc-meta { font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-soft); }
+
+    .resume-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+    .rg-cell { background: rgba(244,234,210,0.45); border: 1px solid rgba(74,51,34,0.16); border-radius: 3px; padding: 5px 7px; }
+    .rg-cell.span2 { grid-column: span 2; }
+    .rg-k { font-size: 9.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 2px; }
+    .rg-v { font-size: 11.5px; line-height: 1.4; color: var(--ink); }
+
+    .inner-fold-toggle {
+      width: 100%; border: 1.5px solid rgba(158,42,43,0.5);
+      background: linear-gradient(90deg, rgba(158,42,43,0.12), rgba(244,234,210,0.8));
+      color: var(--vermilion); font-family: var(--font-serif); font-size: 11.5px; font-weight: 700;
+      padding: 7px 10px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* 徽章 */
+    .tag { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 2px; display: inline-flex; align-items: center; gap: 2px; }
+    .t-surf { background: var(--lapis-soft); color: var(--lapis); border: 1px solid rgba(30,78,121,0.3); }
+    .t-in { background: var(--vermilion-soft); color: var(--vermilion); border: 1px solid rgba(158,42,43,0.32); }
+    .t-know { background: rgba(154,107,22,0.14); color: #78500b; border: 1px solid rgba(154,107,22,0.35); cursor: pointer; }
+    .t-hypno { background: var(--amethyst-soft); color: var(--amethyst); border: 1px solid rgba(107,33,168,0.35); }
+    .t-chg { background: var(--vermilion); color: #fff; font-size: 9px; }
+    .t-lock { background: #2b1c12; color: #fde68a; font-size: 9.5px; }
+
+    .unknown-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(74,51,34,0.07); border: 1px dashed rgba(74,51,34,0.35); border-radius: 3px; font-size: 11px; color: var(--ink-soft); }
+    .unlock-btn { border: 1px solid var(--vermilion); background: transparent; color: var(--vermilion); font-family: var(--font-serif); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 3px; cursor: pointer; }
+
+    .kv-row { display: flex; flex-direction: column; gap: 3px; }
+    .kv-lbl { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .ink-input { width: 100%; border: 1px solid rgba(74,51,34,0.35); background: #fbf5e6; border-radius: 3px; color: var(--ink); font-family: var(--font-serif); font-size: 11.5px; padding: 5px 7px; outline: none; }
+    .ink-input:focus { border-color: var(--vermilion); }
+
+    /* 两段色与阶梯符石 */
+    .dual-bar { position: relative; height: 8px; background: rgba(74,51,34,0.14); border: 1px solid rgba(74,51,34,0.32); border-radius: 3px; overflow: hidden; }
+    .dual-base { position: absolute; top: 0; bottom: 0; left: 0; background: var(--vermilion); }
+    .dual-hypno { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, rgba(107,33,168,0.65), rgba(107,33,168,0.65) 4px, rgba(168,85,247,0.35) 4px, rgba(168,85,247,0.35) 8px); }
+    .alch-ctrl { display: flex; align-items: center; gap: 5px; }
+    .ink-step { border: 1px solid rgba(74,51,34,0.4); background: rgba(244,234,210,0.92); color: var(--ink); font-family: var(--font-mono); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    input[type="range"] { flex: 1; accent-color: var(--vermilion); height: 4px; cursor: pointer; }
+
+    .bookmark-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+    .bm-tab { border: 1px solid rgba(74,51,34,0.4); background: rgba(236,221,191,0.75); color: var(--ink-soft); font-family: var(--font-serif); font-size: 11px; font-weight: 600; padding: 3.5px 8px; border-radius: 4px; cursor: pointer; }
+    .bm-tab.is-active { background: var(--vermilion); border-color: var(--vermilion); color: #fdf6e9; }
+
+    .ruler-steps { display: flex; justify-content: space-between; gap: 3px; position: relative; padding-top: 4px; }
+    .ruler-steps::before { content: ""; position: absolute; left: 8%; right: 8%; top: 11px; height: 1px; background: rgba(74,51,34,0.35); }
+    .r-pt { flex: 1; border: none; background: transparent; cursor: pointer; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; color: var(--ink-soft); font-family: var(--font-serif); }
+    .r-pt.is-capped { opacity: 0.32; cursor: not-allowed; }
+    .r-dot { width: 11px; height: 11px; transform: rotate(45deg); background: var(--paper-light); border: 1.5px solid var(--ink-soft); }
+    .r-pt.is-passed .r-dot { background: rgba(154,107,22,0.42); border-color: var(--gold); }
+    .r-pt.is-base .r-dot { background: var(--vermilion); border-color: #fde68a; box-shadow: 0 0 0 2px var(--vermilion); }
+    .r-pt.is-effective-hypno .r-dot { background: var(--amethyst); border-color: #f3e8ff; box-shadow: 0 0 0 2px var(--amethyst); }
+    .r-txt { font-size: 9.5px; line-height: 1.2; text-align: center; }
+    .r-pt.is-base .r-txt { color: var(--vermilion); font-weight: 700; }
+    .r-pt.is-effective-hypno .r-txt { color: var(--amethyst); font-weight: 700; }
+    .red-note { font-size: 10.5px; line-height: 1.45; color: #7c2324; border-left: 2.5px solid var(--vermilion); padding: 3px 0 3px 7px; background: rgba(158,42,43,0.05); }
+
+    /* 脱衣预览 vs 确认执行 */
+    .undress-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .ud-btn { border: 1px solid rgba(74,51,34,0.4); background: rgba(249,242,226,0.85); color: var(--ink-soft); font-family: var(--font-serif); font-size: 10px; font-weight: 700; padding: 5px 2px; border-radius: 4px; cursor: pointer; }
+    .ud-btn.is-actual { background: var(--ink); color: var(--paper-light); border-color: var(--ink); }
+    .ud-btn.is-preview { background: var(--vermilion-soft); color: var(--vermilion); border: 1.5px dashed var(--vermilion); }
+    .reveal-box { padding: 7px 9px; border-radius: 4px; background: rgba(158,42,43,0.08); border: 1px solid rgba(158,42,43,0.35); font-size: 11px; line-height: 1.5; }
+    .infer-box { padding: 8px 9px; border-radius: 4px; background: rgba(30,78,121,0.08); border: 1px dashed rgba(30,78,121,0.45); font-size: 11.5px; line-height: 1.5; }
+
+    /* 词条印章 */
+    .stamped-tray { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px; border: 1px dashed rgba(158,42,43,0.32); border-radius: 4px; }
+    .wax-chip { border: 1px dashed rgba(253,230,138,0.55); background: radial-gradient(circle at 30% 30%, #b53233, #871f20); color: #fdf6e9; font-size: 10.5px; padding: 2px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+    .vis-pill { font-size: 9px; padding: 0 4px; border-radius: 999px; background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.4); color: #fff; cursor: pointer; }
+    .pool-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pool-chip { border: 1px solid rgba(74,51,34,0.35); background: rgba(249,242,226,0.85); color: var(--ink-soft); font-size: 10.5px; padding: 2px 7px; border-radius: 3px; cursor: pointer; }
+    .pool-chip.is-on { border-color: var(--vermilion); color: var(--vermilion); background: var(--vermilion-soft); font-weight: 700; }
+
+    /* 全屏羊皮纸抽屉（催眠改写器 & 暴露账本共用骨架） */
+    .overlay-drawer {
+      position: absolute; inset: 0; z-index: 30;
+      background: linear-gradient(180deg, rgba(244,234,210,0.98), rgba(226,208,174,0.99));
+      display: none; flex-direction: column;
+    }
+    .overlay-drawer.is-open { display: flex; }
+    .od-head { padding: 9px 11px; border-bottom: 2px double rgba(74,51,34,0.45); display: flex; justify-content: space-between; align-items: center; }
+    .od-filters { padding: 7px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--ink-faint); }
+    .intent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .int-btn { border: 1px solid rgba(107,33,168,0.35); background: rgba(249,242,226,0.82); color: var(--ink-soft); font-family: var(--font-serif); font-size: 10.5px; font-weight: 700; padding: 4px 3px; border-radius: 4px; cursor: pointer; }
+    .int-btn.is-active { background: var(--amethyst); color: #fff; border-color: var(--amethyst); }
+    .int-btn.is-active-tab { border-color: var(--vermilion); color: var(--vermilion); }
+    .int-btn.is-active-tab.is-active { background: var(--vermilion); color: #fff; }
+    .od-scroll { flex: 1; overflow-y: auto; padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 7px; }
+    .h-item { background: var(--card-bg); border: 1px solid rgba(74,51,34,0.35); border-radius: 4px; padding: 7px 9px; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+    .h-item.is-active { border-color: var(--amethyst); background: rgba(107,33,168,0.1); }
+    .h-str { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; color: #fff; padding: 1px 5px; border-radius: 3px; }
+    .od-foot { padding: 8px 11px; border-top: 1px solid var(--ink-faint); display: flex; justify-content: space-between; background: rgba(232,216,184,0.92); }
+    .exp-row { padding: 7px 9px; background: var(--card-bg); border: 1px solid rgba(74,51,34,0.32); border-left: 3px solid var(--vermilion); border-radius: 3px; font-size: 11px; line-height: 1.5; }
+
+    /* 底部火漆封存条（暴露账本按钮可点开！） */
+    .wax-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 12;
+      background: linear-gradient(180deg, rgba(234,219,192,0.96), rgba(220,199,161,0.99));
+      border-top: 2px double rgba(74,51,34,0.55); padding: 7px 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .exp-trigger {
+      border: 1px solid rgba(158,42,43,0.45); background: rgba(158,42,43,0.08); color: var(--vermilion);
+      font-family: var(--font-serif); font-size: 11px; font-weight: 700; padding: 4px 8px;
+      border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 4px;
+    }
+    .wax-btn-sec { border: 1px solid var(--ink); background: transparent; color: var(--ink); font-family: var(--font-serif); font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 4px; cursor: pointer; }
+    .wax-seal-btn { border: 1.5px solid #6e1718; background: radial-gradient(circle at 35% 30%, #c0392b, #8b1e20); color: #fdf6e9; font-family: var(--font-serif); font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+
+    .rule-list { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+    .rule-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 4px 7px; background: rgba(158,42,43,0.06); border: 1px solid rgba(158,42,43,0.25);
+      border-radius: 3px; font-size: 11px; line-height: 1.4;
+    }
+    .rule-del { border: none; background: transparent; color: var(--vermilion); font-size: 11px; cursor: pointer; padding: 0 3px; font-weight: 700; }
+    .param-box {
+      margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(107,33,168,0.28);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .param-lbl { font-size: 9.5px; color: var(--amethyst); font-weight: 700; }
+
+    /* 羊皮纸眉批小注（? 徽标与底部注解浮卡） */
+    .help-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(158,42,43,0.55);
+      background: rgba(249,242,226,0.92); color: var(--vermilion);
+      font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+      cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0; vertical-align: middle;
+    }
+    .help-dot:hover { background: var(--vermilion); color: #fff; }
+    .note-pop-mask {
+      position: absolute; inset: 0; z-index: 45; background: rgba(24,15,10,0.36);
+      display: none; align-items: flex-end; justify-content: center; padding: 12px 12px 62px;
+    }
+    .note-pop-mask.is-open { display: flex; }
+    .note-pop {
+      width: 100%; background: var(--paper-light); border: 1.5px solid var(--vermilion);
+      border-left: 4px solid var(--vermilion); border-radius: 6px; padding: 10px 12px;
+      box-shadow: 0 12px 32px rgba(24,15,10,0.45); display: flex; flex-direction: column; gap: 5px;
+    }
+    .note-pop-head { display: flex; justify-content: space-between; align-items: center; }
+    .note-pop-title { font-size: 12.5px; font-weight: 700; color: var(--vermilion); }
+    .note-pop-body { font-size: 11.5px; line-height: 1.55; color: var(--ink); }
+
+    /* 弹窗 & Toast */
+    .st-modal-backdrop { position: fixed; inset: 0; background: rgba(24,15,10,0.68); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px; }
+    .st-modal-backdrop.is-open { display: flex; }
+    .st-modal { width: 100%; max-width: 396px; background: var(--paper-light); border: 2px solid #6b4e35; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .st-tabs { display: flex; gap: 4px; }
+    .st-tab { flex: 1; border: 1px solid rgba(74,51,34,0.35); background: rgba(232,216,184,0.6); color: var(--ink-soft); font-family: var(--font-serif); font-size: 10.5px; font-weight: 600; padding: 5px 3px; border-radius: 4px; cursor: pointer; }
+    .st-tab.is-active { background: var(--vermilion); border-color: var(--vermilion); color: #fdf6e9; }
+    .st-code { margin: 0; max-height: 270px; overflow: auto; background: #faf3e3; border: 1px solid rgba(74,51,34,0.35); border-radius: 4px; padding: 10px; font-size: 11px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+    .st-toast { position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%) translateY(10px); background: var(--ink); color: var(--paper-light); font-size: 12px; padding: 8px 14px; border-radius: 4px; border: 1px solid var(--gold); opacity: 0; pointer-events: none; transition: .2s; z-index: 60; }
+    .st-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .h-item.is-dormant { background: rgba(154,107,22,0.08); border-color: #9a6b16; border-style: dashed; }
+    .dormant-btn {
+      font-size: 9.5px; padding: 2px 6px; border-radius: 3px; cursor: pointer;
+      font-family: var(--font-serif); font-weight: 700; white-space: nowrap;
+      border: 1px solid rgba(107,33,168,0.4); background: rgba(107,33,168,0.1); color: var(--amethyst);
+    }
+    .dormant-btn.is-dormant {
+      border-color: rgba(154,107,22,0.55); background: rgba(154,107,22,0.14); color: #8a5a0a;
+    }
+    body.st-embed { background: transparent; }
+    body.st-embed .shell-wrap { padding: 0; height: 100vh; }
+    body.st-embed .phone { width: 100%; max-width: 100%; height: 100vh; max-height: none; border-radius: 0; border: none; box-shadow: none; }
+  </style>
+</head>
+<body>
+  <div class="shell-wrap">
+    <div class="phone">
+      <!-- 顶部：品牌 + GM/玩家双模式 + 六意图催眠 + 五板块导航 -->
+      <div class="codex-header">
+        <div class="header-row1">
+          <div class="brand-mini"><b>☉ 魔导躯壳实验录</b></div>
+          <div class="header-tools">
+            <div class="mode-switch" id="modeSwitch">
+              <button class="ms-btn is-active" data-mode="player">扮演</button>
+              <button class="ms-btn" data-mode="gm">编修</button>
+            </div>
+            <button class="help-dot" data-note="mode" aria-label="视角说明">?</button>
+            <button class="hypno-pill" id="openHypno">✡ 暗示 <span id="hypnoBadge">0</span></button>
+          </div>
+        </div>
+        <div class="drawer-nav" id="drawerNav">
+          <button class="dn-btn" data-panel="resume">人物简历</button>
+          <button class="dn-btn is-active" data-panel="body">身体状态</button>
+          <button class="dn-btn" data-panel="bag">背包</button>
+          <button class="dn-btn" data-panel="psych">心理活动</button>
+          <button class="dn-btn" data-panel="outfit">服饰</button>
+        </div>
+      </div>
+
+      <!-- 3D 达·芬奇手绘舞台（清爽版：仅留着装标签、折叠图谱与透视印章） -->
+      <div class="codex-stage" id="codexStage">
+        <svg class="vitruvian-bg" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <path id="outerRunePath" d="M 200,162 m -134,0 a 134,134 0 1,1 268,0 a 134,134 0 1,1 -268,0" />
+            <path id="innerRunePath" d="M 200,162 m -96,0 a 96,96 0 1,1 192,0 a 96,96 0 1,1 -192,0" />
+          </defs>
+          <g class="rune-ring-spin">
+            <circle cx="200" cy="162" r="144" fill="none" stroke="#6b4f35" stroke-width="1" opacity="0.65" />
+            <circle cx="200" cy="162" r="126" fill="none" stroke="#6b4f35" stroke-width="0.9" opacity="0.7" />
+            <text fill="#5c3f28" font-size="7.2" letter-spacing="2.4" font-family="Georgia, serif" opacity="0.78">
+              <textPath href="#outerRunePath">✦ CORPUS ARCANUM ✦ SIGILLUM VITAE ✦ ANATOMIA OCCULTA ✦ SOL · LUNA · MERCURIUS ✦ ARS MAGNA ✦</textPath>
+            </text>
+          </g>
+          <g class="inner-star-spin">
+            <polygon class="arcane-pulse" points="200,58 290,214 110,214" fill="none" stroke="#8b5a2b" stroke-width="0.9" opacity="0.52" />
+            <polygon class="arcane-pulse" points="200,266 290,110 110,110" fill="none" stroke="#9e2a2b" stroke-width="0.85" opacity="0.48" />
+            <circle class="arcane-pulse" cx="200" cy="162" r="82" fill="none" stroke="#9e2a2b" stroke-width="0.9" stroke-dasharray="3 4" opacity="0.55" />
+            <text fill="#8c2d2e" font-size="6.2" letter-spacing="3" font-family="Georgia, serif" opacity="0.62">
+              <textPath href="#innerRunePath" startOffset="8%">ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ ✦ IGNIS · AQUA · AER · TERRA ✦ ᚺ ᚾ ᛁ ᛃ ᛇ ᛈ ᛉ ᛊ ✦</textPath>
+            </text>
+          </g>
+          <g fill="none" stroke="#6b4f35" stroke-width="0.85" opacity="0.58">
+            <rect x="86" y="42" width="228" height="240" opacity="0.55" />
+            <line x1="200" y1="16" x2="200" y2="306" stroke-dasharray="4 4" opacity="0.38" />
+            <line x1="56" y1="162" x2="344" y2="162" stroke="#9e2a2b" stroke-dasharray="4 3" opacity="0.42" />
+            <g transform="translate(50, 68)"><circle r="13" stroke="#9e2a2b" opacity="0.7" /><polygon points="0,-7 6,5 -6,5" stroke="#9e2a2b" stroke-width="1.1" /></g>
+            <g transform="translate(350, 68)"><circle r="13" opacity="0.7" /><polygon points="0,-7 6,5 -6,5" stroke-width="1.1" /><line x1="-7" y1="-2" x2="7" y2="-2" stroke-width="1.1" /></g>
+            <g transform="translate(50, 252)"><circle r="13" stroke="#1e4e79" opacity="0.7" /><polygon points="0,7 6,-5 -6,-5" stroke="#1e4e79" stroke-width="1.1" /></g>
+            <g transform="translate(350, 252)"><circle r="13" opacity="0.7" /><polygon points="0,7 6,-5 -6,-5" stroke-width="1.1" /><line x1="-7" y1="2" x2="7" y2="2" stroke-width="1.1" /></g>
+          </g>
+        </svg>
+        <div class="canvas-host" id="stage"></div>
+
+        <div class="folio-top">
+          <div class="stage-status-chip" id="stageOutfitChip">着装：着装整齐</div>
+          <button class="fold-btn" id="foldBtn">折叠图谱</button>
+        </div>
+
+        <div class="xray-stamp" id="xrayStamp">
+          <div class="xs-t" id="xsTitle">✡ 脑域内视 · 启阵</div>
+          <div class="xs-s" id="xsSub">脑域 · 认知与常识层</div>
+        </div>
+
+        <div class="seal-rail" id="sealRail">
+          <button class="seal-jump" data-xray="brain" data-zone="M" data-page="M-brain"><span class="sym">✦</span>脑域</button>
+          <button class="seal-jump" data-xray="throat" data-zone="M" data-page="M-throat"><span class="sym">✦</span>咽喉</button>
+          <button class="seal-jump" data-xray="stomach" data-zone="W" data-page="W-deep"><span class="sym">✦</span>肠胃</button>
+          <button class="seal-jump" data-xray="uterus" data-zone="C" data-page="C-inner"><span class="sym">✦</span>子宫</button>
+          <button class="seal-jump" data-reset="1">复位</button>
+        </div>
+      </div>
+
+      <!-- 11 主部位条（仅「身体状态」板块） -->
+      <div class="zone-index" id="zoneIndex"></div>
+
+      <!-- 主内容滚动区 -->
+      <div class="ledger" id="ledger"></div>
+
+      <!-- 底部火漆封存条 -->
+      <div class="wax-bar">
+        <div style="display:flex;align-items:center;gap:4px">
+          <button class="exp-trigger" id="openExposure">📜 见闻暴露 (<span id="expNum">1</span>)</button>
+          <button class="help-dot" data-note="exposure" aria-label="见闻暴露说明">?</button>
+        </div>
+        <button class="wax-seal-btn" id="openST">火漆封存 · 导出</button>
+      </div>
+
+      <!-- 羊皮纸眉批注解浮卡 -->
+      <div class="note-pop-mask" id="noteMask">
+        <div class="note-pop">
+          <div class="note-pop-head">
+            <span class="note-pop-title" id="noteTitle">眉批注解</span>
+            <button class="ink-step" id="noteClose">✕</button>
+          </div>
+          <div class="note-pop-body" id="noteBody"></div>
+        </div>
+      </div>
+
+      <!-- 统一「✡ 刻下局部刻印」弹窗（通用于 身体 / 服饰 / 背包 / 简历） -->
+      <div class="st-modal-backdrop" id="sigilModal">
+        <div class="st-modal">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--amethyst)" id="smTitle">✡ 刻下局部刻印</div>
+              <div style="font-size:10px;color:var(--ink-soft)">仅锁定此处，其余部分仍保持清醒，制造局部失控反差</div>
+            </div>
+            <button class="ink-step" id="smClose">✕</button>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">挂载对象</div>
+            <select class="ink-input" id="smTarget"></select>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">刻印类型</div>
+            <div class="bookmark-tabs" id="smTypes"></div>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">快捷范例（轻点填入）</div>
+            <div class="pool-list" id="smPresets"></div>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">具体支配条文</div>
+            <input class="ink-input" id="smRule" placeholder="写明此处的具体支配或限制效果..." />
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">强度</div>
+            <select class="ink-input" id="smStrength">
+              <option value="1">1 轻</option><option value="2" selected>2 中</option>
+              <option value="3">3 重</option><option value="4">4 极</option><option value="5">5 绝</option>
+            </select>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button class="wax-btn-sec" id="smCancel">取消</button>
+            <button class="wax-seal-btn" id="smSubmit" style="background:var(--amethyst);border-color:var(--amethyst)">✦ 落印生效</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 永久「☤ 炼金施术台」改造手术弹窗 -->
+      <div class="st-modal-backdrop" id="surgeryModal">
+        <div class="st-modal">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#78500b">☤ 炼金施术台 · 永久躯壳改造</div>
+              <div style="font-size:10px;color:var(--ink-soft)">物理/炼金级解剖结构重塑，落术后打上永久不可逆锁</div>
+            </div>
+            <button class="ink-step" id="surgClose">✕</button>
+          </div>
+          <div style="display:flex;gap:6px">
+            <div class="kv-row" style="flex:1">
+              <div class="kv-lbl">主部位</div>
+              <select class="ink-input" id="surgZone"></select>
+            </div>
+            <div class="kv-row" style="flex:1">
+              <div class="kv-lbl">具体腔室/位点</div>
+              <select class="ink-input" id="surgSubSite"></select>
+            </div>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">术式分类</div>
+            <div class="bookmark-tabs" id="surgCats"></div>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">施术范例（轻点填入，亦可自由手写）</div>
+            <div class="pool-list" id="surgPresets"></div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <div class="kv-row" style="flex:1">
+              <div class="kv-lbl">造物名称</div>
+              <input class="ink-input" id="surgName" placeholder="如：后庭活体舌移植" />
+            </div>
+            <div class="kv-row" style="flex:0 0 112px">
+              <div class="kv-lbl">可见性</div>
+              <select class="ink-input" id="surgVis">
+                <option value="internal">里·体内</option>
+                <option value="covered">半·衣下</option>
+                <option value="visible">表·外显</option>
+              </select>
+            </div>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">机能与动态描述（供剧情演出）</div>
+            <textarea class="ink-input" id="surgDetail" placeholder="写明它平时如何隐匿、受刺激或闻令时如何动作..."></textarea>
+          </div>
+          <div class="kv-row">
+            <div class="kv-lbl">副效 / 暴露破绽</div>
+            <input class="ink-input" id="surgSide" placeholder="常态副效或什么情况下会穿帮..." />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button class="wax-btn-sec" id="surgCancel">取消</button>
+            <button class="wax-seal-btn" id="surgSubmit" style="background:linear-gradient(135deg,#b07d2b,#78500b);border-color:#5c3d08">☤ 落刀封术 🔒</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽屉 1：魔导暗示录 -->
+      <div class="overlay-drawer" id="hypnoDrawer">
+        <div class="od-head" style="background:rgba(107,33,168,0.08)">
+          <div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--amethyst)">✡ 魔导暗示录</div>
+            <div style="font-size:9.5px;color:var(--ink-soft)">仅叠临时影响，不改原本底质；解除后保留开发度与见闻</div>
+          </div>
+          <button class="ink-step" id="closeHypno">✕</button>
+        </div>
+        <div class="od-filters">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px">
+            <span>暗示依存度 <button class="help-dot" data-note="dependency">?</button></span>
+            <b style="color:var(--amethyst);font-family:var(--font-mono)" id="depVal">18%</b>
+          </div>
+          <input type="range" min="0" max="100" value="18" id="depSlider" style="accent-color:var(--amethyst)" />
+          <div class="intent-grid" id="intentGrid"></div>
+          <div style="font-size:10px;color:var(--ink-soft)" id="intentDesc"></div>
+          <div style="display:flex;gap:5px">
+            <input class="ink-input" id="hypnoSearch" placeholder="按名称或部位检索（如：表情冻结、盆腔、常识...）" />
+            <select class="ink-input" id="hypnoStrFilter" style="flex:0 0 76px">
+              <option value="0">全强度</option>
+              <option value="1">1 轻</option><option value="2">2 中</option>
+              <option value="3">3 重</option><option value="4">4 极</option><option value="5">5 绝</option>
+            </select>
+          </div>
+        </div>
+        <div class="od-scroll" id="hypnoList"></div>
+        <div class="od-foot">
+          <button class="wax-btn-sec" id="clearHypnoBtn">解除全部暗示</button>
+          <button class="wax-seal-btn" id="doneHypnoBtn">返回卷宗</button>
+        </div>
+      </div>
+
+      <!-- 抽屉 2：见闻暴露录 -->
+      <div class="overlay-drawer" id="exposureDrawer">
+        <div class="od-head" style="background:rgba(158,42,43,0.08)">
+          <div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--vermilion)">📜 见闻暴露录</div>
+            <div style="font-size:9.5px;color:var(--ink-soft)">已落笔之见闻不可抹去，解除暗示亦不令旁人失忆</div>
+          </div>
+          <button class="ink-step" id="closeExposure">✕</button>
+        </div>
+        <div class="od-filters">
+          <div style="display:flex;gap:5px">
+            <input class="ink-input" id="expWho" placeholder="知情者 / 目击者..." />
+            <input class="ink-input" id="expField" placeholder="暴露之事..." />
+          </div>
+          <div style="display:flex;gap:5px">
+            <select class="ink-input" id="expHow"></select>
+            <button class="wax-seal-btn" id="addExpBtn" style="border-radius:4px;white-space:nowrap">+ 记入卷宗</button>
+          </div>
+        </div>
+        <div class="od-scroll" id="exposureList"></div>
+        <div class="od-foot">
+          <span style="font-size:10.5px;color:var(--ink-soft)">本回变动：<b id="chgNumFoot">0</b> 处</span>
+          <button class="wax-seal-btn" id="doneExpBtn">合上账本</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 封存导出弹窗 -->
+  <div class="st-modal-backdrop" id="stModal">
+    <div class="st-modal">
+      <div style="display:flex;justify-content:space-between">
+        <div>
+          <div style="font-size:14.5px;font-weight:700">状态封存与导出</div>
+          <div style="font-size:10.5px;color:var(--ink-soft)">可直接复制粘贴至角色卡、世界书或对话栏</div>
+        </div>
+        <button class="ink-step" id="stClose">✕</button>
+      </div>
+      <div class="st-tabs" id="stTabs">
+        <button class="st-tab is-active" data-tab="full">完整状态</button>
+        <button class="st-tab" data-tab="surface">仅公开表层</button>
+        <button class="st-tab" data-tab="codex">手稿记档</button>
+        <button class="st-tab" data-tab="json">JSON</button>
+      </div>
+      <div id="stBlindWrap" style="display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:4px;background:rgba(107,33,168,0.06);border:1px dashed rgba(107,33,168,0.28);font-size:10.5px;color:var(--ink)">
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;flex:1">
+          <input type="checkbox" id="stBlindInner" style="accent-color:var(--amethyst)" />
+          <span>附带「角色当前不知晓里层」防剧透约束</span>
+        </label>
+      </div>
+      <div id="stTokenMeta" style="font-size:10px;color:var(--ink-soft);font-family:var(--font-mono)"></div>
+      <pre class="st-code" id="stCode"></pre>
+      <div style="display:flex;justify-content:space-between;gap:6px">
+        <button class="wax-btn-sec" id="stImport">导入 JSON</button>
+        <div style="display:flex;gap:6px">
+          <button class="wax-btn-sec" id="stReset">重置</button>
+          <button class="wax-seal-btn" id="stCopy">复制内容</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="st-toast" id="stToast"></div>
+
+  <script type="module">
+    import {
+      ZONES, SUB_HOTSPOTS, TRACKS, CHIP_GROUPS, XRAY_REGISTRY,
+      HYPNO_STRENGTH, HYPNO_INTENTS, UNSEEN_CONCEPTS, HYPNO_MODES,
+      WORLD_SWITCHES, UNDRESS_STAGES, MARK_VISIBILITY, EXPOSURE_TRIGGERS, SIGIL_CONFIG, SURGERY_CONFIG,
+      createFivePanelStore
+    } from './shared/state-layer-data.js';
+    import { BodyStage3D } from './shared/scene3d.js';
+
+    const PLANETS = ['☉', '☽', '☿', '♀', '♂', '♃', '♄', '♅', '♆', '⚶', '✦'];
+    const store = createFivePanelStore();
+
+    let appMode = 'player';     // 'player' | 'gm'
+    let currentPanel = 'body';  // 'resume' | 'body' | 'bag' | 'psych' | 'outfit'
+    const innerExpanded = { resume: false, body: false, bag: false, psych: false, outfit: false };
+    let resumeEditing = false;
+    let bagEditing = false;
+    let psychEditing = false;
+    let outfitEditing = false;
+    const expandedChipGroups = new Set();
+    let previewUndressLevel = null; // 服饰推演预览态（与真实 undressLevel 分离！）
+    let currentZoneId = 'ALL';
+    let currentPageId = 'ALL-main';
+    let isCompact = false;
+    let hypnoIntent = 'active_only'; // 支持 'active_only' + 6 类意图
+    let hypnoStr = 0;
+    let hypnoQuery = '';
+    let stTab = 'full';
+    let toastTimer = null;
+
+    function isGM() { return appMode === 'gm'; }
+    function isInnerOpen(panel) { return isGM() || innerExpanded[panel]; }
+
+    const GLOSSARY = {
+      mode: {
+        title: '扮演视角 与 编修视角',
+        body: '「扮演」模拟真实游玩：未探明的里层会藏为「未知」，心理只给推断，防止剧透。「编修」面向作者调卡：全部表里直接展开，可自由修改底值与个人上限。'
+      },
+      layer: {
+        title: '表栏 与 里栏',
+        body: '判定线只有一条：这条信息若被旁人知晓，会不会改变对方对「她是什么人」的判断。不会则入表栏（公开可见）；会则入里栏（私密藏匿，需触发条件才显露）。'
+      },
+      resumeVer: {
+        title: '多口径履历（世俗表册 / 真实底录 / 掩护伪契）',
+        body: '同一个人可同时挂着数份口径不同的履历：「世俗表册」为对外公开身份，「真实底录」为挚亲旧识所知身世，「掩护伪契」为幕后特意编排的局中身份。'
+      },
+      amplifier: {
+        title: '心性易感点',
+        body: '角色天生自带的心理薄弱处。同样的魔导暗示落到不同人身上深浅各异，正是受这些易感点放大。'
+      },
+      gauge: {
+        title: '整体敏感 与 躯壳负荷（两段色）',
+        body: '实心朱砂段是角色原本底质，条纹紫晶段是魔导暗示临时叠加的增减。躯壳负荷越高，体况越显疲惫、心防越松动，且会同步写入导出的状态文本供剧情演出。'
+      },
+      cap: {
+        title: '个人上限（如 3 / 上限 5）',
+        body: '同一套阶梯体系下，每个角色因体质与履历不同，能达到的最高阶位也不同。切换顶部「编修」视角可自由调整上限。'
+      },
+      hook: {
+        title: '表里异象',
+        body: '当内里状态与外表表现对不上时（例如开发已深却强忍走稳，或暗示正在牵动步履神情），系统会自动标出这一破绽供剧情切入。'
+      },
+      markVis: {
+        title: '痕迹的三层可见性',
+        body: '同一处印记按所在位置分三层：「表·可见」露在衣外旁人立见；「半·遮盖」藏在衣下，脱至上衣层时自动转表；「里·体内」永远隐于里层。点击印记上的小标签可循环切换。'
+      },
+      exposure: {
+        title: '见闻暴露录',
+        body: '记录「谁在何时通过何种途径知道了她的秘密」。已落笔的暴露不可撤回，哪怕事后解除魔导暗示，目击者也不会因此失忆。'
+      },
+      dependency: {
+        title: '暗示依存度',
+        body: '每次施加魔导暗示都会累积依存度。未达 70% 前，所有暗示均为临时覆盖，解除后即刻回落原本底质；超过 70% 后成瘾，长期底质才会开始漂移。'
+      },
+      inference: {
+        title: '观测推断 与 发动读心',
+        body: '正常视角下无法直接偷看内心，只能根据她的微表情、语速与小动作做出推断。点击「发动读心」可直视真实念头，但会在见闻暴露录中留下痕迹。'
+      },
+      worldSwitch: {
+        title: '常世法则（外界口径）',
+        body: '不同于施加在她身上的个人暗示，常世法则改写的是「周围旁人如何评判某件事」——例如把异常举动视作日常。关闭后外界口径即刻恢复。'
+      },
+      undress: {
+        title: '衣物褪去推演',
+        body: '点击各层级先只做「推演预览」，提前看清脱到这一层会暴露哪些衣下秘密，不会改动当前状态；点击「确认执行」后才会真正褪去衣物并记入见闻暴露录。'
+      },
+      localSigil: {
+        title: '局部刻印与支配',
+        body: '不同于全局暗示，局部刻印只锁定单一部位、衣物、器物或履历口径——其余部分仍保持清醒，唯独该处脱离本人控制。身体部位被刻印时，3D 人偶上会同步浮现紫晶束缚环。'
+      },
+      mutation: {
+        title: '深层异变损伤',
+        body: '不同于寻常擦伤淤青，这类词条（瘢缚、常沥、断络、漏窦、蚀疽、脱窍、剜夺、脏陷、粘着、自溢）属于难以自愈的深层或不可逆躯壳异变，会长期影响体况与剧情走向。'
+      },
+      surgery: {
+        title: '永久躯壳改造术（炼金施术台）',
+        body: '不同于可解除的魔导暗示，改造术直接重塑解剖结构（如异体移植、器官重塑、魔导嵌装、感官改线）。落术后打上永久不可逆锁，仅在「编修」视角下允许撤销；可见性决定其何时在表层或脱衣时暴露。'
+      }
+    };
+
+    // 渲染通用局部刻印卡片片段
+    function renderSigilBlock(scope, targetId = null, title = '局部刻印') {
+      const list = store.getSigils(scope, targetId);
+      return `<div class="sigil-card">
+        <div class="fc-head" style="border-bottom-color:rgba(107,33,168,0.22)">
+          <span class="fc-title" style="color:var(--amethyst)">✡ ${title}（${list.length}） <button class="help-dot" data-note="localSigil">?</button></span>
+          <button class="sigil-btn" data-opensigil="${scope}" data-sigiltgt="${targetId || ''}">+ 刻下刻印</button>
+        </div>
+        ${list.length ? list.map(s => `
+          <div class="sigil-row">
+            <div style="flex:1">
+              <div><span class="tag t-hypno">${s.targetLabel} · ${s.type} · 强${s.strength}</span></div>
+              <div style="margin-top:2px;font-weight:700">${s.rule}</div>
+            </div>
+            <button class="rule-del" data-delsigil="${s.id}" title="解除此刻印">✕</button>
+          </div>
+        `).join('') : `<div style="font-size:10.5px;color:var(--ink-soft)">此处尚未刻下局部支配或禁制</div>`}
+      </div>`;
+    }
+
+    function openNote(key) {
+      const item = GLOSSARY[key];
+      if (!item) return;
+      document.getElementById('noteTitle').textContent = `✦ ${item.title}`;
+      document.getElementById('noteBody').textContent = item.body;
+      document.getElementById('noteMask').classList.add('is-open');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('stToast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('is-show'), 1900);
+    }
+
+    function changeTag(key) {
+      const ch = store.state.turnChanges[key];
+      return ch ? `<span class="tag t-chg">变更·${ch.source}</span>` : '';
+    }
+
+    const stage = new BodyStage3D(document.getElementById('stage'), {
+      theme: 'codex',
+      onSelectZone: (zid) => selectZone(zid),
+      onSelectSub: (sub) => {
+        if (currentZoneId !== sub.parent) selectZone(sub.parent, null, false);
+        showToast(`聚焦细部：◇ ${sub.name}`);
+      }
+    });
+
+    function syncXray(xrayIdOverride = null) {
+      const z = ZONES.find(x => x.id === currentZoneId) || ZONES[0];
+      const pageObj = z.pages.find(p => p.id === currentPageId);
+      const xrayId = xrayIdOverride !== null ? xrayIdOverride : (pageObj?.xray || null);
+      document.querySelectorAll('#sealRail .seal-jump[data-xray]').forEach(b => b.classList.toggle('is-active', b.dataset.xray === xrayId));
+      const stamp = document.getElementById('xrayStamp');
+      const stageEl = document.getElementById('codexStage');
+      if (xrayId && XRAY_REGISTRY[xrayId]) {
+        const cfg = XRAY_REGISTRY[xrayId];
+        const pts = TRACKS.filter(t => t.xray === xrayId);
+        let ratio = 0.5;
+        if (pts.length) {
+          const r = store.getTrackReadout(pts[0]);
+          ratio = (r.effective + 1) / pts[0].levels.length;
+        }
+        stage.setXray(xrayId, ratio);
+        document.getElementById('xsTitle').textContent = `✡ ${cfg.name} · 魔导启阵`;
+        document.getElementById('xsSub').textContent = `${cfg.sub} · 有效 ${Math.round(ratio * 100)}%`;
+        stamp.classList.add('is-show');
+        stageEl.classList.add('is-xray-active');
+      } else {
+        stage.setXray(null);
+        stamp.classList.remove('is-show');
+        stageEl.classList.remove('is-xray-active');
+      }
+    }
+
+    function selectZone(zid, pageId = null, moveCam = true) {
+      currentZoneId = zid;
+      const z = ZONES.find(x => x.id === zid) || ZONES[0];
+      // 头面默认跳过 M-brain（已归口心理活动），落在口腔表层
+      const bodyPages = z.id === 'M' ? z.pages.filter(p => p.id !== 'M-brain') : z.pages;
+      currentPageId = pageId || bodyPages[0].id;
+      if (moveCam) stage.focusZone(zid);
+      syncXray();
+      renderAll();
+    }
+
+    // ========== 10.1 人物简历（紧凑两列手稿阅读态 + 一键编辑 + 多版本 + 里栏）==========
+    function renderResume(ledger) {
+      const rv = store.state.resume;
+      const curVer = rv.versions[rv.activeVersion];
+      const surfFields = [
+        ['identity', '标识', true], ['job', '职业', false], ['affiliation', '所属', false],
+        ['history', '公开履历', true], ['shell', '对外外壳', false], ['voice', '语感声口', false],
+        ['claim', '宣称目的与立场', true], ['skills', '公开能力', false], ['relations', '称谓关系', false]
+      ];
+
+      let html = `<div class="folio-card is-surface">
+        <div class="fc-head">
+          <span class="fc-title"><span class="tag t-surf">表栏</span> 人物简历 · ${rv.activeVersion} <button class="help-dot" data-note="resumeVer">?</button></span>
+          <button class="ink-step" id="toggleResumeEdit">${resumeEditing ? '✓ 完成' : '✎ 编辑'}</button>
+        </div>
+        <div class="bookmark-tabs" style="flex-wrap:wrap;gap:4px">
+          ${Object.keys(rv.versions).map(v => {
+            const isCustom = !!rv.versions[v]?.custom;
+            return `<button class="bm-tab ${v === rv.activeVersion ? 'is-active' : ''}" data-rver="${v}">
+              ${v}${isCustom ? ` <span data-rdelver="${v}" title="删除此版本" style="margin-left:3px;opacity:0.7">✕</span>` : ''}
+            </button>`;
+          }).join('')}
+          <button class="bm-tab" id="addResumeVerBtn" style="border-style:dashed;color:var(--amethyst)">+ 新建版本</button>
+        </div>
+        <div style="font-size:10px;color:var(--ink-soft)">知晓此版履历者：<b>${curVer.seenBy.join('、')}</b></div>
+        ${resumeEditing ? surfFields.map(([k, lbl]) => `
+          <div class="kv-row">
+            <div class="kv-lbl"><span>${lbl}</span>${changeTag(`resume:${k}`)}</div>
+            <input class="ink-input" data-rsurf="${k}" value="${curVer.surface[k]}" />
+          </div>
+        `).join('') : `<div class="resume-grid">
+          ${surfFields.map(([k, lbl, span2]) => `
+            <div class="rg-cell ${span2 ? 'span2' : ''}">
+              <div class="rg-k">${lbl} ${changeTag(`resume:${k}`)}</div>
+              <div class="rg-v">${curVer.surface[k]}</div>
+            </div>
+          `).join('')}
+        </div>`}
+      </div>`;
+
+      html += renderSigilBlock('resume', null, '履历口径刻印');
+
+      const unlockedCnt = rv.inner.filter(x => x.unlocked).length;
+      if (!isGM()) {
+        html += `<button class="inner-fold-toggle" data-fold="resume">
+          <span>${innerExpanded.resume ? '▲ 收起简历里栏' : '▼ 展开简历里栏'}（已解锁 ${unlockedCnt}/${rv.inner.length}）</span>
+          <span class="tag t-in">里栏</span>
+        </button>`;
+      }
+
+      if (isInnerOpen('resume')) {
+        html += `<div class="folio-card is-inner">
+          <div class="fc-head">
+            <span class="fc-title">心性易感点 <button class="help-dot" data-note="amplifier">?</button></span>
+            <div>${rv.amplifiers.map(a => `<span class="tag t-hypno">${a}</span>`).join(' ')}</div>
+          </div>
+          ${rv.inner.map(item => {
+            const visible = isGM() || item.unlocked;
+            return `<div class="kv-row" style="padding-top:4px;border-top:1px dashed rgba(74,51,34,0.18)">
+              <div class="kv-lbl">
+                <span>
+                  <b>${item.label}</b>
+                  ${item.irrev?.locked ? `<span class="tag t-lock">🔒 ${item.irrev.when}·${item.irrev.by}</span>` : ''}
+                  ${changeTag(`resumeInner:${item.id}`)}
+                </span>
+                ${visible ? `<button class="tag t-know" data-rknow="${item.id}">${item.knowState}</button>` : ''}
+              </div>
+              ${visible
+                ? `<input class="ink-input" data-rinner="${item.id}" value="${item.val}" />`
+                : `<div class="unknown-row"><span>「未知」—— 尚未探明</span><button class="unlock-btn" data-runlock="${item.id}">探查解锁</button></div>`}
+              <div style="font-size:10px;color:var(--vermilion)">暴露后果：${item.why}</div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      }
+
+      ledger.innerHTML = html;
+      ledger.querySelector('#toggleResumeEdit').addEventListener('click', () => { resumeEditing = !resumeEditing; renderAll(); });
+      ledger.querySelector('#addResumeVerBtn').addEventListener('click', () => {
+        const name = prompt('输入新简历版本名称（例如：特工潜入伪契 / 失忆圣女）：');
+        if (!name || !name.trim()) return;
+        if (store.addResumeVersion(name)) {
+          resumeEditing = true;
+          renderAll();
+          showToast(`已新建「${name.trim()}」版本（保留真实躯壳底质与改造）`);
+        } else {
+          showToast('版本名称已存在或无效');
+        }
+      });
+      ledger.querySelectorAll('[data-rdelver]').forEach(sp => sp.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const v = sp.dataset.rdelver;
+        if (store.deleteResumeVersion(v)) { renderAll(); showToast(`已删除「${v}」版本`); }
+      }));
+      ledger.querySelectorAll('[data-rver]').forEach(b => b.addEventListener('click', () => { store.setResumeVersion(b.dataset.rver); renderAll(); }));
+      ledger.querySelectorAll('[data-rsurf]').forEach(i => i.addEventListener('change', () => store.updateResumeSurface(i.dataset.rsurf, i.value)));
+      ledger.querySelectorAll('[data-runlock]').forEach(b => b.addEventListener('click', () => { store.unlockResumeInner(b.dataset.runlock); renderAll(); showToast('已解锁并记入暴露账本'); }));
+      ledger.querySelectorAll('[data-rknow]').forEach(b => b.addEventListener('click', () => { store.cycleResumeKnowState(b.dataset.rknow); renderAll(); }));
+      ledger.querySelectorAll('[data-rinner]').forEach(i => i.addEventListener('change', () => store.updateResumeInnerVal(i.dataset.rinner, i.value)));
+    }
+
+    // ========== 10.2 身体状态（表栏 + 身体改造系统 cur/cap/src/rev，GM态可调 cap）==========
+    function renderBody(ledger) {
+      const z = ZONES.find(x => x.id === currentZoneId) || ZONES[0];
+      const cross = store.computeCrossEffects();
+      // 头面过滤掉已归口至「心理活动」的 M-brain
+      const bodyPages = z.id === 'M' ? z.pages.filter(p => p.id !== 'M-brain') : z.pages;
+      const effPageId = bodyPages.some(p => p.id === currentPageId) ? currentPageId : bodyPages[0].id;
+      const tracks = TRACKS.filter(t => t.zone === z.id && t.page === effPageId);
+      const chips = CHIP_GROUPS.filter(cg => cg.zone === z.id || (cg.zone === 'BY_ZONE' && z.id !== 'ALL'));
+      let html = '';
+
+      const vital = store.getVitalSummary();
+      if (cross.misalignmentHook) {
+        html += `<div class="folio-card is-hook">
+          <div style="font-size:11px;color:var(--amethyst);line-height:1.45"><b>✦ 表里异象</b> <button class="help-dot" data-note="hook">?</button>：${cross.misalignmentHook}</div>
+        </div>`;
+      }
+
+      html += `<div class="folio-card is-surface">
+        <div class="fc-head">
+          <span class="fc-title"><span class="tag t-surf">表栏</span> ${z.name} · 体表与定量 <button class="help-dot" data-note="gauge">?</button></span>
+          ${changeTag('outfit:undress')}
+        </div>
+        ${z.id === 'ALL' ? `<div style="font-size:11px;line-height:1.6">
+          <div><b>外观：</b>${store.state.body.surface.appearance}</div>
+          <div><b>衣装：</b>${cross.undressStage.label}（${cross.undressStage.outfitDesc}）</div>
+          <div><b>体况：</b>${vital.fatigueText} ｜ ${vital.arousalText}</div>
+          <div><b>周期/体味：</b>${store.state.body.surface.cycle} ｜ ${store.state.body.surface.scent}</div>
+          ${(cross.visibleMods.length || cross.exposedCoveredMods.length) ? `<div style="color:#78500b"><b>外显改造：</b>${[...cross.visibleMods, ...cross.exposedCoveredMods].map(m => `☤ ${m.subSite}·${m.name}`).join('、')}</div>` : ''}
+        </div>` : ''}
+        ${z.gauges.map(g => {
+          const r = store.getGaugeReadout(g.id);
+          const hypnoLeft = r.hypno >= 0 ? r.base : r.effective;
+          const hypnoW = Math.abs(r.effective - r.base);
+          return `<div style="display:flex;flex-direction:column;gap:4px">
+            <div style="display:flex;justify-content:space-between;font-size:11px">
+              <span>${g.name} ${changeTag(`gauge:${g.id}`)}</span>
+              <span style="font-family:var(--font-mono)"><b style="color:${r.hypno ? 'var(--amethyst)' : 'var(--vermilion)'}">${r.effective}%</b>${r.hypno ? ` (底${r.base}${r.hypno > 0 ? '+' : ''}${r.hypno})` : ''}</span>
+            </div>
+            <div class="dual-bar">
+              <div class="dual-base" style="width:${r.hypno < 0 ? r.effective : r.base}%"></div>
+              ${hypnoW > 0 ? `<div class="dual-hypno" style="left:${hypnoLeft}%;width:${hypnoW}%"></div>` : ''}
+            </div>
+            <div class="alch-ctrl">
+              <button class="ink-step" data-gstep="-5" data-gid="${g.id}">−5</button>
+              <input type="range" min="0" max="100" value="${r.base}" data-gauge="${g.id}" />
+              <button class="ink-step" data-gstep="5" data-gid="${g.id}">+5</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+
+      html += renderSigilBlock('body', z.id === 'ALL' ? null : z.id, z.id === 'ALL' ? '全身局部部位支配' : `${z.name} · 局部支配`);
+
+      // 永久「☤ 躯壳改造术」卡片
+      const mods = store.getBodyMods(z.id === 'ALL' ? null : z.id);
+      html += `<div class="mod-card">
+        <div class="fc-head" style="border-bottom-color:rgba(154,107,22,0.28)">
+          <span class="fc-title" style="color:#78500b">☤ ${z.id === 'ALL' ? '全身永久躯壳改造' : `${z.name} · 永久改造术`}（${mods.length}） <button class="help-dot" data-note="surgery">?</button></span>
+          <button class="mod-btn" data-opensurg="${z.id === 'ALL' ? 'C' : z.id}">+ 施行改造</button>
+        </div>
+        ${mods.length ? mods.map(m => {
+          const visLbl = m.visibility === 'visible' ? '表·外显' : m.visibility === 'covered' ? '半·衣下' : '里·体内';
+          return `<div class="mod-row">
+            <div style="flex:1">
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                <span class="tag t-lock">🔒 ${m.category}</span>
+                <span class="tag t-surf">${m.subSite} · ${visLbl}</span>
+                <b>${m.name}</b>
+              </div>
+              <div style="margin-top:3px;color:var(--ink)">${m.detail}</div>
+              <div style="font-size:9.5px;color:var(--vermilion);margin-top:2px">破绽/副效：${m.sideEffect}</div>
+            </div>
+            ${isGM() ? `<button class="rule-del" data-delmod="${m.id}" title="编修视角移除">✕</button>` : ''}
+          </div>`;
+        }).join('') : `<div style="font-size:10.5px;color:var(--ink-soft)">此处尚未施行永久解剖改造（点击「+ 施行改造」进入炼金施术台）</div>`}
+      </div>`;
+
+      if (!isGM()) {
+        html += `<button class="inner-fold-toggle" data-fold="body">
+          <span>${innerExpanded.body ? '▲ 收起身体改造系统' : '▼ 展开身体改造系统'}（${z.name} · 感度/容纳/开发/形态/分泌/痕迹）</span>
+          <span class="tag t-in">里栏</span>
+        </button>`;
+      }
+
+      if (isInnerOpen('body')) {
+        if (bodyPages.length > 1) {
+          html += `<div class="bookmark-tabs">${bodyPages.map(p => `
+            <button class="bm-tab ${p.id === effPageId ? 'is-active' : ''}" data-page="${p.id}">${p.label}${p.xray ? ' ✦' : ''}</button>
+          `).join('')}</div>`;
+        }
+
+        html += tracks.map(t => {
+          const r = store.getTrackReadout(t);
+          return `<div class="folio-card is-inner">
+            <div class="fc-head">
+              <span class="fc-title">
+                ${t.xray ? '✦ ' : ''}${t.name}
+                ${!r.meta.rev ? '<span class="tag t-lock">🔒不可逆</span>' : ''}
+                ${r.hypno !== 0 ? `<span class="tag t-hypno">催眠${r.hypno > 0 ? '+' : ''}${r.hypno}</span>` : ''}
+                ${changeTag(`track:${t.id}`)}
+              </span>
+              <span class="fc-meta" style="display:flex;align-items:center;gap:3px">
+                ${r.effective + 1} / 上限 ${r.meta.cap + 1} <button class="help-dot" data-note="cap">?</button>
+                ${isGM() ? `<button class="ink-step" data-cap="-1" data-tid="${t.id}" style="padding:0 4px">上限−</button><button class="ink-step" data-cap="1" data-tid="${t.id}" style="padding:0 4px">上限+</button>` : ''}
+              </span>
+            </div>
+            <div class="ruler-steps">
+              ${t.levels.map((lv, idx) => {
+                const capped = idx > r.meta.cap;
+                let cls = capped ? 'is-capped' : '';
+                if (!capped) {
+                  if (r.hypno !== 0 && idx === r.effective) cls = 'is-effective-hypno';
+                  else if (idx === r.base) cls = 'is-base';
+                  else if (idx < r.base) cls = 'is-passed';
+                }
+                return `<button class="r-pt ${cls}" data-track="${t.id}" data-lv="${idx}" ${capped ? 'disabled' : ''}><span class="r-dot"></span><span class="r-txt">${lv}</span></button>`;
+              }).join('')}
+            </div>
+            <div class="red-note">批注：${t.hints[r.effective]}</div>
+          </div>`;
+        }).join('');
+
+        html += chips.map(cg => {
+          const allList = store.getChipList(cg);
+          const active = store.getActiveChips(cg, z.id);
+          const isMark = cg.id === 'cg_mark';
+          const isMut = cg.id === 'cg_mutation';
+          const isExp = expandedChipGroups.has(cg.id);
+          const shownList = isExp ? allList : allList.slice(0, 10);
+          return `<div class="folio-card ${isMut ? 'is-inner' : ''}">
+            <div class="fc-head">
+              <span class="fc-title">〔${cg.name}〕${isMark ? '<span class="tag t-surf">可见性可切</span> <button class="help-dot" data-note="markVis">?</button>' : ''}${isMut ? '<span class="tag t-lock">🔒 深层异变</span> <button class="help-dot" data-note="mutation">?</button>' : ''}</span>
+              <span class="fc-meta">已印 ${active.length} / 词库 ${allList.length}</span>
+            </div>
+            <div class="stamped-tray">
+              ${active.length ? active.map(tag => {
+                const vis = isMark ? store.getMarkVisibility(z.id, tag) : null;
+                const visObj = isMark ? MARK_VISIBILITY.find(v => v.id === vis) : null;
+                return `<span class="wax-chip" data-cg="${cg.id}" data-tag="${tag}">ᛟ ${tag}${isMark ? `<button class="vis-pill" data-visz="${z.id}" data-vist="${tag}">${visObj.short}</button>` : ''} ×</span>`;
+              }).join('') : '<span style="font-size:10.5px;color:var(--ink-soft)">暂无印记</span>'}
+            </div>
+            <div style="display:flex;gap:5px">
+              <input class="ink-input" data-addinp="${cg.id}" placeholder="手书铭刻新${cg.name}词条，回车盖章..." />
+              <button class="ink-step" data-addbtn="${cg.id}">铭刻</button>
+            </div>
+            <div class="pool-list">
+              ${shownList.map(tag => `
+                <button class="pool-chip ${active.includes(tag) ? 'is-on' : ''}" data-cg="${cg.id}" data-tag="${tag}">${active.includes(tag) ? '✓ ' : '+ '}${tag}</button>
+              `).join('')}
+              ${allList.length > 10 ? `<button class="pool-chip" data-morecg="${cg.id}" style="border-style:dashed;color:var(--vermilion)">${isExp ? '收起' : `展开全部 +${allList.length - 10}`}</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      ledger.innerHTML = html;
+      ledger.querySelectorAll('input[data-gauge]').forEach(i => i.addEventListener('input', () => { store.setGauge(i.dataset.gauge, Number(i.value)); renderAll(); }));
+      ledger.querySelectorAll('[data-gstep]').forEach(b => b.addEventListener('click', () => { store.setGauge(b.dataset.gid, store.state.body.gauges[b.dataset.gid] + Number(b.dataset.gstep)); renderAll(); }));
+      ledger.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => { currentPageId = b.dataset.page; syncXray(); renderAll(); }));
+      ledger.querySelectorAll('[data-track]').forEach(b => b.addEventListener('click', () => { store.setTrack(b.dataset.track, Number(b.dataset.lv)); syncXray(); renderAll(); }));
+      ledger.querySelectorAll('[data-cap]').forEach(b => b.addEventListener('click', () => { store.setTrackCap(b.dataset.tid, Number(b.dataset.cap)); renderAll(); showToast('已调整此项个人上限'); }));
+      ledger.querySelectorAll('[data-visz]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); store.cycleMarkVisibility(b.dataset.visz, b.dataset.vist); renderAll(); }));
+      ledger.querySelectorAll('[data-tag]').forEach(b => b.addEventListener('click', () => { store.toggleChip(CHIP_GROUPS.find(c => c.id === b.dataset.cg), z.id, b.dataset.tag); renderAll(); }));
+      ledger.querySelectorAll('[data-morecg]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.morecg;
+        if (expandedChipGroups.has(id)) expandedChipGroups.delete(id); else expandedChipGroups.add(id);
+        renderAll();
+      }));
+      ledger.querySelectorAll('[data-addbtn]').forEach(b => {
+        const go = () => {
+          const inp = ledger.querySelector(`[data-addinp="${b.dataset.addbtn}"]`);
+          if (store.addCustomChip(CHIP_GROUPS.find(c => c.id === b.dataset.addbtn), z.id, inp.value)) { inp.value = ''; renderAll(); }
+        };
+        b.addEventListener('click', go);
+        ledger.querySelector(`[data-addinp="${b.dataset.addbtn}"]`).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      });
+    }
+
+    // ========== 10.3 背包 ==========
+    function renderBag(ledger) {
+      const bag = store.state.bag;
+      const cross = store.computeCrossEffects();
+      let html = `<div class="folio-card is-surface">
+        <div class="fc-head">
+          <span class="fc-title"><span class="tag t-surf">表栏</span> 公开携带物与财帛</span>
+          <button class="ink-step" id="toggleBagEdit">${bagEditing ? '✓ 完成' : '✎ 编辑'}</button>
+        </div>
+        ${bagEditing
+          ? `<div class="kv-row"><div class="kv-lbl">随身财帛</div><input class="ink-input" id="bagMoneyInp" value="${bag.money}" /></div>`
+          : `<div style="font-size:11px;color:var(--ink-soft)">财帛：<b>${bag.money}</b></div>`}
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="ink-step" id="evSearch" style="color:var(--vermilion);border-color:var(--vermilion)">✦ 触发：搜身（衣内+秘密物转表）</button>
+          <button class="ink-step" id="evDrop">触发：随身掉落</button>
+        </div>
+        ${bag.surface.map(it => `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;padding:4px 0;border-bottom:1px dashed rgba(74,51,34,0.18)">
+            <span><span class="tag t-surf">${it.slot}</span> <b>${it.name}</b> <span style="font-size:10px;color:var(--ink-soft)">${it.note}</span></span>
+            ${bagEditing ? `<button class="rule-del" data-bdel="surface" data-bid="${it.id}">✕</button>` : ''}
+          </div>
+        `).join('')}
+        ${bagEditing ? `<div style="display:flex;gap:5px;margin-top:2px">
+          <input class="ink-input" id="newSurfBagName" placeholder="新增公开携带物..." />
+          <button class="ink-step" id="addSurfBagBtn">+ 放入</button>
+        </div>` : ''}
+        ${cross.exposedBagInner.length ? `<div class="reveal-box"><b>已转表藏物：</b>${cross.exposedBagInner.map(x => `「${x.name}」`).join('、')}</div>` : ''}
+      </div>`;
+
+      html += renderSigilBlock('bag', null, '器物携带刻印');
+
+      const unlockedCnt = bag.inner.filter(x => x.unlocked).length;
+      if (!isGM()) {
+        html += `<button class="inner-fold-toggle" data-fold="bag">
+          <span>${innerExpanded.bag ? '▲ 收起背包里栏' : '▼ 展开背包里栏'}（已解锁 ${unlockedCnt}/${bag.inner.length}）</span>
+          <span class="tag t-in">里栏</span>
+        </button>`;
+      }
+
+      if (isInnerOpen('bag')) {
+        html += `<div class="folio-card is-inner">
+          ${bag.inner.map(it => {
+            const visible = isGM() || it.unlocked;
+            const isTurned = it.exposed || (store.state.outfit.undressLevel >= 2 && it.slot === '衣内');
+            return `<div class="kv-row" style="padding:5px 0;border-bottom:1px dashed rgba(74,51,34,0.18)">
+              <div class="kv-lbl">
+                <span><span class="tag t-in">${it.slot}</span> ${isTurned ? '<span class="tag t-chg">已转表</span>' : ''} ${changeTag(`bag:${it.id}`)}</span>
+                ${visible ? `<span class="tag t-know">${it.knowState}</span>` : ''}
+              </div>
+              ${visible
+                ? `<div style="font-size:12px;font-weight:700">${it.name}</div><div style="font-size:10px;color:var(--vermilion)">暴露隐患：${it.risk}</div>`
+                : `<div class="unknown-row"><span>「未知」—— 藏于${it.slot}</span><button class="unlock-btn" data-bunlock="${it.id}">搜查解锁</button></div>`}
+            </div>`;
+          }).join('')}
+          <div style="display:flex;gap:5px;margin-top:4px">
+            <input class="ink-input" id="newBagName" placeholder="向里栏新增秘密持有物..." />
+            <button class="ink-step" id="addBagBtn">+ 藏入</button>
+          </div>
+        </div>`;
+      }
+
+      ledger.innerHTML = html;
+      ledger.querySelector('#toggleBagEdit').addEventListener('click', () => { bagEditing = !bagEditing; renderAll(); });
+      const bm = ledger.querySelector('#bagMoneyInp');
+      if (bm) bm.addEventListener('change', () => store.updateBagMoney(bm.value));
+      ledger.querySelectorAll('[data-bdel]').forEach(b => b.addEventListener('click', () => { store.removeBagItem(b.dataset.bdel, b.dataset.bid); renderAll(); }));
+      const asb = ledger.querySelector('#addSurfBagBtn');
+      if (asb) asb.addEventListener('click', () => {
+        const inp = ledger.querySelector('#newSurfBagName');
+        if (store.addBagItem('surface', '随身', inp.value, '公开携带')) { inp.value = ''; renderAll(); }
+      });
+      ledger.querySelector('#evSearch').addEventListener('click', () => { store.triggerBagEvent('search'); innerExpanded.bag = true; renderAll(); showToast('搜身触发：衣内与秘密持有物全部转表'); });
+      ledger.querySelector('#evDrop').addEventListener('click', () => { store.triggerBagEvent('drop'); renderAll(); showToast('已记入暴露账本：随身物掉落'); });
+      ledger.querySelectorAll('[data-bunlock]').forEach(b => b.addEventListener('click', () => { store.unlockBagItem(b.dataset.bunlock); renderAll(); }));
+      const addB = ledger.querySelector('#addBagBtn');
+      if (addB) addB.addEventListener('click', () => {
+        const inp = ledger.querySelector('#newBagName');
+        if (store.addBagItem('inner', '秘密持有', inp.value, '搜查时转表')) { inp.value = ''; renderAll(); }
+      });
+    }
+
+    // ========== 10.4 心理活动（归口常识覆写/指令顺从 + 表层催眠实时联动 + 推断态/读心 + 10 世界开关）==========
+    function renderPsych(ledger) {
+      const ps = store.state.psych;
+      const cross = store.computeCrossEffects();
+      const mindTracks = TRACKS.filter(t => t.page === 'M-brain');
+
+      let html = `<div class="folio-card is-surface">
+        <div class="fc-head">
+          <span class="fc-title"><span class="tag t-surf">表栏</span> 表情 · 语气 · 情绪 · 说辞</span>
+          <div style="display:flex;align-items:center;gap:4px">
+            ${(cross.hasExprHypno || cross.hasToneHypno) ? '<span class="tag t-hypno">受暗示影响</span>' : ''}
+            <button class="ink-step" id="togglePsychEdit">${psychEditing ? '✓ 完成' : '✎ 编辑'}</button>
+          </div>
+        </div>
+        ${psychEditing ? `
+          <div class="kv-row"><div class="kv-lbl">当前表情</div><input class="ink-input" data-psurf="expression" value="${ps.surface.expression}" /></div>
+          <div class="kv-row"><div class="kv-lbl">语速与语气</div><input class="ink-input" data-psurf="tone" value="${ps.surface.tone}" /></div>
+          <div class="kv-row"><div class="kv-lbl">外显情绪</div><input class="ink-input" data-psurf="emotion" value="${ps.surface.emotion}" /></div>
+          <div class="kv-row"><div class="kv-lbl">公开态度</div><input class="ink-input" data-psurf="attitude" value="${ps.surface.attitude}" /></div>
+          <div class="kv-row"><div class="kv-lbl">口头说辞</div><input class="ink-input" data-psurf="claim" value="${ps.surface.claim}" /></div>
+        ` : `<div style="font-size:11.5px;line-height:1.65">
+          <div><b>表情：</b>${cross.effectiveExpression} ${cross.hasExprHypno ? '<span class="tag t-chg">暗示</span>' : ''}</div>
+          <div><b>语气：</b>${cross.effectiveTone} ${cross.hasToneHypno ? '<span class="tag t-chg">暗示</span>' : ''}</div>
+          <div><b>情绪/态度：</b>${ps.surface.emotion} ｜ ${ps.surface.attitude}</div>
+          <div><b>口头说辞：</b>${ps.surface.claim}</div>
+        </div>`}
+      </div>`;
+
+      if (!isGM()) {
+        html += `<button class="inner-fold-toggle" data-fold="psych">
+          <span>${innerExpanded.psych ? '▲ 收起思维改造系统' : '▼ 展开思维改造系统'}（推断态 · 脑域常识 · 生效催眠 · 世界开关）</span>
+          <span class="tag t-in">里栏</span>
+        </button>`;
+      }
+
+      if (isInnerOpen('psych')) {
+        // 推断态 vs 读心特权（GM 态默认可见事实）
+        const showFact = isGM() || ps.mindReadActive;
+        html += `<div class="folio-card is-inner">
+          <div class="fc-head">
+            <span class="fc-title">心理判定 <button class="help-dot" data-note="inference">?</button> ${changeTag('psych:read')}</span>
+            <div style="display:flex;gap:4px">
+              <button class="ink-step" id="jumpBrainXray" style="color:var(--vermilion)">✦ 脑部透视</button>
+              ${!isGM() ? `<button class="unlock-btn" id="mindReadBtn">${ps.mindReadActive ? '收敛读心' : '发动读心'}</button>` : ''}
+            </div>
+          </div>
+          ${showFact ? `<div class="reveal-box">
+            <span class="tag t-in">${isGM() ? '编修直视' : '读心直录 · 已记入见闻'}</span>
+            <div style="margin-top:4px;font-weight:700">${ps.truthThought}</div>
+          </div>` : `<div class="infer-box">
+            <div><b>观测推断：</b>${ps.inference.judgment}（<b>${ps.inference.confidence}</b>）</div>
+            <div style="font-size:10.5px;color:var(--ink-soft);margin-top:3px"><b>依据：</b>${ps.inference.evidence}</div>
+          </div>`}
+          <div style="font-size:11px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px">
+            <span>记忆可信度：<b style="color:${cross.effectiveMemoryTrust < 65 ? 'var(--vermilion)' : 'var(--ink)'}">${cross.effectiveMemoryTrust}%</b> ｜ 暗示依存度：<b style="color:var(--amethyst)">${ps.hypnosis.dependency}%</b></span>
+          </div>
+          ${cross.memoryTamper.length ? `<div class="red-note">
+            已受污染之记忆片段：${cross.memoryTamper.map(m => `<b>${m.name}</b>（${ps.hypnosis.params[m.id] || m.defaultParam || '已生效'}）`).join('；')}
+          </div>` : ''}
+          ${cross.activeHypnoList.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">
+            ${cross.activeHypnoList.map(m => {
+              const p = ps.hypnosis.params[m.id];
+              return `<span class="tag t-hypno" data-openactive="1" style="cursor:pointer">✦ ${m.name}${p ? `：${p}` : ''}</span>`;
+            }).join('')}
+          </div>` : '<div style="font-size:10.5px;color:var(--ink-soft)">当前无生效中的魔导暗示</div>'}
+        </div>`;
+
+        // 归口到心理活动的脑域认知轨（含具体常识条文与埋入指令增删！）
+        html += mindTracks.map(t => {
+          const r = store.getTrackReadout(t);
+          const isCS = t.id === 't_mind_commonsense';
+          const items = isCS ? ps.commonSenseRules : ps.obedienceOrders;
+          return `<div class="folio-card is-inner">
+            <div class="fc-head">
+              <span class="fc-title">✦ ${t.name} ${r.hypno !== 0 ? `<span class="tag t-hypno">暗示+${r.hypno}</span>` : ''} ${changeTag(`track:${t.id}`)}</span>
+              <span class="fc-meta">${t.levels[r.effective]}（${r.effective + 1}/${t.levels.length}）</span>
+            </div>
+            <div class="ruler-steps">
+              ${t.levels.map((lv, idx) => {
+                let cls = '';
+                if (r.hypno !== 0 && idx === r.effective) cls = 'is-effective-hypno';
+                else if (idx === r.base) cls = 'is-base';
+                else if (idx < r.base) cls = 'is-passed';
+                return `<button class="r-pt ${cls}" data-mtrack="${t.id}" data-lv="${idx}"><span class="r-dot"></span><span class="r-txt">${lv}</span></button>`;
+              }).join('')}
+            </div>
+            <div class="red-note">批注：${t.hints[r.effective]}</div>
+            <div class="kv-lbl" style="margin-top:2px"><span>${isCS ? '已覆写之常识条文' : '已埋入之核心指令'}（${items.length} 条）</span></div>
+            <div class="rule-list">
+              ${items.length ? items.map((txt, idx) => `
+                <div class="rule-item">
+                  <span>• ${txt}</span>
+                  <button class="rule-del" data-rdel="${isCS ? 'cs' : 'ob'}" data-ridx="${idx}" title="移除条文">✕</button>
+                </div>
+              `).join('') : `<div style="font-size:10.5px;color:var(--ink-soft)">尚未写入具体条文</div>`}
+            </div>
+            <div style="display:flex;gap:5px">
+              <input class="ink-input" data-raddinp="${isCS ? 'cs' : 'ob'}" placeholder="${isCS ? '手书写入新的覆写常识，回车生效...' : '手书埋入新的核心指令，回车生效...'}" />
+              <button class="ink-step" data-raddbtn="${isCS ? 'cs' : 'ob'}">+ 写入</button>
+            </div>
+          </div>`;
+        }).join('');
+
+        // 汇总来自 身体 / 服饰 / 背包 / 简历 的全部局部刻印总表
+        const allSigils = store.getSigils();
+        html += `<div class="sigil-card">
+          <div class="fc-head" style="border-bottom-color:rgba(107,33,168,0.22)">
+            <span class="fc-title" style="color:var(--amethyst)">✡ 全局局部刻印总表（${allSigils.length}） <button class="help-dot" data-note="localSigil">?</button></span>
+            <span class="fc-meta">身 · 服 · 包 · 简 汇总</span>
+          </div>
+          ${allSigils.length ? allSigils.map(s => `
+            <div class="sigil-row">
+              <div style="flex:1">
+                <div><span class="tag t-hypno">${SIGIL_CONFIG[s.scope]?.label?.slice(0, 2) || '局部'} · ${s.targetLabel} · ${s.type}[强${s.strength}]</span></div>
+                <div style="margin-top:2px;font-weight:700">${s.rule}</div>
+              </div>
+              <button class="rule-del" data-delsigil="${s.id}" title="解除此刻印">✕</button>
+            </div>
+          `).join('') : '<div style="font-size:10.5px;color:var(--ink-soft)">全身、衣物、器物与履历上均无局部刻印</div>'}
+        </div>`;
+
+        // 常世法则（带具体生效对象/区域参数槽）
+        html += `<div class="folio-card">
+          <div class="fc-head">
+            <span class="fc-title">常世法则 <button class="help-dot" data-note="worldSwitch">?</button></span>
+            <span class="fc-meta">改写外界评判口径</span>
+          </div>
+          ${WORLD_SWITCHES.map(sw => {
+            const on = ps.worldSwitches[sw.id];
+            const paramVal = ps.worldSwitchParams[sw.id] || sw.defaultParam || '';
+            return `<div style="padding:5px 0;border-bottom:1px dashed rgba(74,51,34,0.18)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700">${sw.name} <span class="fc-meta">[强${sw.strength}]</span> ${changeTag(`sw:${sw.id}`)}</div>
+                  <div style="font-size:10px;color:var(--ink-soft)">${sw.desc}</div>
+                </div>
+                <button class="pool-chip ${on ? 'is-on' : ''}" data-sw="${sw.id}">${on ? '✦ 已开' : '关闭'}</button>
+              </div>
+              ${(on && sw.paramLabel) ? `<div class="param-box">
+                <span class="param-lbl">${sw.paramLabel}：</span>
+                <input class="ink-input" data-swparam="${sw.id}" value="${paramVal}" />
+              </div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>`;
+      }
+
+      ledger.innerHTML = html;
+      ledger.querySelector('#togglePsychEdit').addEventListener('click', () => { psychEditing = !psychEditing; renderAll(); });
+      ledger.querySelectorAll('[data-psurf]').forEach(i => i.addEventListener('change', () => store.updatePsychSurface(i.dataset.psurf, i.value)));
+      ledger.querySelectorAll('[data-rdel]').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.rdel === 'cs') store.removeCommonSenseRule(Number(b.dataset.ridx));
+        else store.removeObedienceOrder(Number(b.dataset.ridx));
+        renderAll();
+      }));
+      ledger.querySelectorAll('[data-raddbtn]').forEach(b => {
+        const go = () => {
+          const k = b.dataset.raddbtn;
+          const inp = ledger.querySelector(`[data-raddinp="${k}"]`);
+          const ok = k === 'cs' ? store.addCommonSenseRule(inp.value) : store.addObedienceOrder(inp.value);
+          if (ok) { inp.value = ''; renderAll(); showToast(k === 'cs' ? '已写入新的覆写常识' : '已埋入新的核心指令'); }
+        };
+        b.addEventListener('click', go);
+        ledger.querySelector(`[data-raddinp="${b.dataset.raddbtn}"]`).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      });
+      ledger.querySelectorAll('[data-swparam]').forEach(i => i.addEventListener('change', () => store.setWorldSwitchParam(i.dataset.swparam, i.value)));
+      const mr = ledger.querySelector('#mindReadBtn');
+      if (mr) mr.addEventListener('click', () => { store.toggleMindRead(); renderAll(); showToast(store.state.psych.mindReadActive ? '已发动读心并记入见闻账本' : '已切回观测推断'); });
+      const jb = ledger.querySelector('#jumpBrainXray');
+      if (jb) jb.addEventListener('click', () => {
+        currentPanel = 'body';
+        document.querySelectorAll('#drawerNav .dn-btn').forEach(x => x.classList.toggle('is-active', x.dataset.panel === 'body'));
+        currentZoneId = 'M';
+        renderAll();
+        syncXray('brain');
+        showToast('已跳转 3D 脑部魔导透视');
+      });
+      ledger.querySelectorAll('[data-openactive]').forEach(el => el.addEventListener('click', () => { hypnoIntent = 'active_only'; renderHypnoDrawer(); document.getElementById('hypnoDrawer').classList.add('is-open'); }));
+      ledger.querySelectorAll('[data-mtrack]').forEach(b => b.addEventListener('click', () => { store.setTrack(b.dataset.mtrack, Number(b.dataset.lv)); renderAll(); }));
+      ledger.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => { store.toggleWorldSwitch(b.dataset.sw); renderAll(); }));
+    }
+
+    // ========== 10.5 服饰（脱衣模拟：预览与确认执行分离！）==========
+    function renderOutfit(ledger) {
+      const of = store.state.outfit;
+      const shownLevel = previewUndressLevel !== null ? previewUndressLevel : of.undressLevel;
+      const isPreviewing = previewUndressLevel !== null && previewUndressLevel !== of.undressLevel;
+      const shownStage = UNDRESS_STAGES[shownLevel];
+      const coveredModReveals = shownLevel >= 2
+        ? store.getBodyMods().filter(m => m.visibility === 'covered').map(m => `☤ 改造造物：${m.subSite}·${m.name}`)
+        : [];
+      const allReveals = [...shownStage.reveals, ...coveredModReveals];
+
+      let html = `<div class="folio-card is-hook">
+        <div class="fc-head">
+          <span class="fc-title">✦ 衣物褪去推演 <button class="help-dot" data-note="undress">?</button></span>
+          <span class="fc-meta">当前着装：${UNDRESS_STAGES[of.undressLevel].label}</span>
+        </div>
+        <div class="undress-steps">
+          ${UNDRESS_STAGES.map(st => {
+            const cls = st.level === of.undressLevel ? 'is-actual' : (st.level === previewUndressLevel ? 'is-preview' : '');
+            return `<button class="ud-btn ${cls}" data-udprev="${st.level}">${st.label}</button>`;
+          }).join('')}
+        </div>
+        <div class="reveal-box">
+          ${allReveals.length
+            ? `<b>${isPreviewing ? `【推演预览】若脱至「${shownStage.label}」，将转表：` : `【当前状态】「${shownStage.label}」已转表：`}</b><br/>${allReveals.map(x => `• ${x}`).join('　')}`
+            : `<b>着装完整</b>：衣下束缚、身饰、遮盖痕迹与衣内藏物均处于隐蔽态。`}
+        </div>
+        ${isPreviewing ? `<div style="display:flex;justify-content:flex-end;gap:6px">
+          <button class="ink-step" id="cancelUndress">取消预览</button>
+          <button class="wax-seal-btn" id="commitUndress" style="padding:4px 11px;font-size:10.5px">✦ 确认执行「${shownStage.label}」</button>
+        </div>` : ''}
+      </div>`;
+
+      html += `<div class="folio-card is-surface">
+        <div class="fc-head">
+          <span class="fc-title"><span class="tag t-surf">表栏</span> 外着装与场合合规</span>
+          <button class="ink-step" id="toggleOutfitEdit">${outfitEditing ? '✓ 完成' : '✎ 编辑'}</button>
+        </div>
+        ${outfitEditing ? `
+          <div class="kv-row"><div class="kv-lbl">头饰</div><input class="ink-input" data-osurf="head" value="${of.surface.head}" /></div>
+          <div class="kv-row"><div class="kv-lbl">上身</div><input class="ink-input" data-osurf="top" value="${of.surface.top}" /></div>
+          <div class="kv-row"><div class="kv-lbl">下身</div><input class="ink-input" data-osurf="bottom" value="${of.surface.bottom}" /></div>
+          <div class="kv-row"><div class="kv-lbl">足部</div><input class="ink-input" data-osurf="feet" value="${of.surface.feet}" /></div>
+          <div class="kv-row"><div class="kv-lbl">配饰</div><input class="ink-input" data-osurf="acc" value="${of.surface.acc}" /></div>
+          <div class="kv-row"><div class="kv-lbl">干湿状态</div><input class="ink-input" data-osurf="wetness" value="${of.wetness}" /></div>
+        ` : `<div style="font-size:11.5px;line-height:1.65">
+          <div style="font-size:10px;color:var(--ink-soft);margin-bottom:2px">${of.wetness} · ${of.compliance}</div>
+          <div><b>头：</b>${of.surface.head}</div>
+          <div style="${of.undressLevel >= 2 ? 'opacity:0.45;text-decoration:line-through' : ''}"><b>上身：</b>${of.surface.top}${of.undressLevel === 1 ? '（外袍已褪）' : ''}</div>
+          <div style="${of.undressLevel >= 3 ? 'opacity:0.45;text-decoration:line-through' : ''}"><b>下身：</b>${of.surface.bottom}</div>
+          <div style="${of.undressLevel >= 4 ? 'opacity:0.45;text-decoration:line-through' : ''}"><b>足：</b>${of.surface.feet}</div>
+          <div><b>配饰：</b>${of.surface.acc}</div>
+        </div>`}
+      </div>`;
+
+      html += renderSigilBlock('outfit', null, '衣物与束具刻印');
+
+      const unlockedCnt = of.inner.filter(x => x.unlocked).length;
+      if (!isGM()) {
+        html += `<button class="inner-fold-toggle" data-fold="outfit">
+          <span>${innerExpanded.outfit ? '▲ 收起服饰里栏' : '▼ 展开服饰里栏'}（已解锁 ${unlockedCnt}/${of.inner.length}）</span>
+          <span class="tag t-in">里栏</span>
+        </button>`;
+      }
+
+      if (isInnerOpen('outfit')) {
+        html += `<div class="folio-card is-inner">
+          ${of.inner.map(it => {
+            const visible = isGM() || it.unlocked;
+            const turned = of.undressLevel >= it.revealAt;
+            return `<div class="kv-row" style="padding:5px 0;border-bottom:1px dashed rgba(74,51,34,0.18)">
+              <div class="kv-lbl">
+                <span>
+                  <span class="tag t-in">${it.slot}</span>
+                  ${turned ? '<span class="tag t-chg">已因脱衣转表</span>' : `<span class="fc-meta">脱至第${it.revealAt}层转表</span>`}
+                  ${it.irrev?.locked ? `<span class="tag t-lock">🔒永久·${it.irrev.when}</span>` : ''}
+                </span>
+                ${visible ? `<span class="tag t-know">${it.knowState}</span>` : ''}
+              </div>
+              ${visible
+                ? (outfitEditing
+                    ? `<input class="ink-input" data-oinner="${it.id}" value="${it.val}" />`
+                    : `<div style="font-size:11.5px;font-weight:700">${it.val}</div>`)
+                : `<div class="unknown-row"><span>「未知」—— 尚被外衣遮盖</span><button class="unlock-btn" data-ounlock="${it.id}">掀衣查看</button></div>`}
+            </div>`;
+          }).join('')}
+        </div>`;
+      }
+
+      ledger.innerHTML = html;
+      ledger.querySelector('#toggleOutfitEdit').addEventListener('click', () => { outfitEditing = !outfitEditing; renderAll(); });
+      ledger.querySelectorAll('[data-osurf]').forEach(i => i.addEventListener('change', () => store.updateOutfitSurface(i.dataset.osurf, i.value)));
+      ledger.querySelectorAll('[data-oinner]').forEach(i => i.addEventListener('change', () => store.updateOutfitInnerVal(i.dataset.oinner, i.value)));
+      ledger.querySelectorAll('[data-udprev]').forEach(b => b.addEventListener('click', () => {
+        previewUndressLevel = Number(b.dataset.udprev);
+        renderAll();
+      }));
+      const cu = ledger.querySelector('#cancelUndress');
+      if (cu) cu.addEventListener('click', () => { previewUndressLevel = null; renderAll(); });
+      const cm = ledger.querySelector('#commitUndress');
+      if (cm) cm.addEventListener('click', () => {
+        const target = previewUndressLevel;
+        previewUndressLevel = null;
+        store.setUndressLevel(target);
+        renderAll();
+        showToast(`已执行「${UNDRESS_STAGES[target].label}」并更新暴露账本`);
+      });
+      ledger.querySelectorAll('[data-ounlock]').forEach(b => b.addEventListener('click', () => { store.unlockOutfitInner(b.dataset.ounlock); renderAll(); }));
+    }
+
+    // ========== 抽屉 1：六类意图催眠改写器（含「✦ 生效中」页签）==========
+    function renderHypnoDrawer() {
+      const h = store.state.psych.hypnosis;
+      document.getElementById('depVal').textContent = `${h.dependency}%${h.dependency >= 70 ? ' · 依存症成立!' : ''}`;
+      document.getElementById('depSlider').value = h.dependency;
+
+      const ig = document.getElementById('intentGrid');
+      const tabs = [
+        { id: 'active_only', label: `✦ 生效中(${h.activeIds.length})`, isAct: true },
+        ...HYPNO_INTENTS.map(it => ({ id: it.id, label: `${it.name}(${HYPNO_MODES.filter(m => m.intent === it.id).length})` }))
+      ];
+      ig.innerHTML = tabs.map(t => `
+        <button class="int-btn ${t.isAct ? 'is-active-tab' : ''} ${hypnoIntent === t.id ? 'is-active' : ''}" data-int="${t.id}">${t.label}</button>
+      `).join('');
+      ig.querySelectorAll('[data-int]').forEach(b => b.addEventListener('click', () => { hypnoIntent = b.dataset.int; renderHypnoDrawer(); }));
+
+      const descEl = document.getElementById('intentDesc');
+      const list = document.getElementById('hypnoList');
+      const dormantSet = new Set(h.dormantIds || []);
+
+      if (hypnoIntent === 'active_only') {
+        descEl.textContent = '已挂载的全部魔导暗示（可一键在「生效中 / 潜伏待触发」间切换，或点击解除）';
+      } else {
+        const curInt = HYPNO_INTENTS.find(x => x.id === hypnoIntent);
+        descEl.textContent = `${curInt.name}：${curInt.ask}`;
+      }
+
+      const filtered = HYPNO_MODES.filter(m => {
+        if (hypnoIntent === 'active_only' && !h.activeIds.includes(m.id)) return false;
+        if (hypnoIntent !== 'active_only' && !hypnoQuery && m.intent !== hypnoIntent) return false;
+        if (hypnoStr > 0 && m.strength !== hypnoStr) return false;
+        if (hypnoQuery && !m.name.includes(hypnoQuery) && !m.part.includes(hypnoQuery) && !m.desc.includes(hypnoQuery)) return false;
+        return true;
+      });
+
+      let listHtml = filtered.map(m => {
+        const on = h.activeIds.includes(m.id);
+        const isDormant = on && dormantSet.has(m.id);
+        const st = HYPNO_STRENGTH[m.strength];
+        const pVal = h.params[m.id] ?? m.defaultParam ?? '';
+        return `<div class="h-item ${on ? (isDormant ? 'is-dormant' : 'is-active') : ''}" data-hm="${m.id}">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+              <span class="h-str" style="background:${st.color}">强${m.strength}·${st.name}</span>
+              <b style="font-size:12px">${m.name}</b>
+              <span class="tag t-surf">${m.part}</span>
+              ${isDormant ? '<span class="tag t-chg">潜伏待触发</span>' : ''}
+              ${m.touchesSurface ? '<span class="tag t-chg">触及表层</span>' : ''}
+              ${m.irreversibleWhile ? '<span class="tag t-lock">🔒无对证即永久</span>' : ''}
+            </div>
+            <div style="font-size:10.5px;color:var(--ink-soft);margin-top:2px">${m.desc}</div>
+            ${(on && m.paramLabel) ? `<div class="param-box" data-stop="1">
+              <span class="param-lbl">${m.paramLabel}：</span>
+              <input class="ink-input" data-hparam="${m.id}" value="${pVal}" />
+            </div>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+            <div style="font-size:11px;font-weight:700;color:${on ? 'var(--amethyst)' : 'var(--ink-soft)'}">${on ? '✕ 解除' : '+ 施加'}</div>
+            ${on ? `<button type="button" class="dormant-btn ${isDormant ? 'is-dormant' : ''}" data-hdormant="${m.id}">${isDormant ? '⚡ 唤醒' : '⏸ 潜伏'}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      if (hypnoIntent === 'unseen' && !hypnoQuery && hypnoStr === 0) {
+        listHtml += `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed rgba(74,51,34,0.22);font-size:10px;color:var(--ink-soft)">以下为尚未定阶的深层概念草稿（供创作参考）：</div>` +
+          UNSEEN_CONCEPTS.map(c => `
+            <div class="folio-card">
+              <div style="font-size:12px;font-weight:700">✦ ${c.name} <span class="fc-meta">· 概念草稿</span></div>
+              <div style="font-size:11px">${c.dir}</div>
+              <div style="font-size:10px;color:var(--ink-soft)">${c.diff}</div>
+            </div>
+          `).join('');
+      }
+
+      list.innerHTML = listHtml || `<div style="text-align:center;padding:26px;font-size:11.5px;color:var(--ink-soft)">${hypnoIntent === 'active_only' ? '当前暂无已挂载的魔导暗示，请切换上方六类意图施加。' : '无匹配条目'}</div>`;
+
+      list.querySelectorAll('[data-stop]').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
+      list.querySelectorAll('[data-hdormant]').forEach(btn => btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const id = btn.dataset.hdormant;
+        store.toggleHypnoDormant(id);
+        const nowDormant = (store.state.psych.hypnosis.dormantIds || []).includes(id);
+        renderHypnoDrawer();
+        renderAll();
+        showToast(nowDormant ? '已置入「潜伏待触发」态（暂不生效）' : '已唤醒并立即生效');
+      }));
+      list.querySelectorAll('[data-hparam]').forEach(inp => {
+        inp.addEventListener('click', e => e.stopPropagation());
+        inp.addEventListener('change', () => { store.setHypnoParam(inp.dataset.hparam, inp.value); renderAll(); });
+      });
+      list.querySelectorAll('[data-hm]').forEach(el => el.addEventListener('click', () => {
+        store.toggleHypno(el.dataset.hm);
+        renderHypnoDrawer();
+        renderAll();
+      }));
+    }
+
+    // ========== 抽屉 2：暴露账本 ==========
+    function renderExposureDrawer() {
+      const howSel = document.getElementById('expHow');
+      if (!howSel.options.length) {
+        howSel.innerHTML = EXPOSURE_TRIGGERS.map(t => `<option value="${t}">途径：${t}</option>`).join('');
+      }
+      document.getElementById('chgNumFoot').textContent = Object.keys(store.state.turnChanges).length;
+      const list = document.getElementById('exposureList');
+      list.innerHTML = store.state.exposure.map(e => `
+        <div class="exp-row">
+          <div><b>${e.who}</b> 知晓了「<b>${e.field}</b>」</div>
+          <div style="font-size:10px;color:var(--ink-soft);margin-top:2px">途径：<span class="tag t-in">${e.how}</span> ｜ 记档：${e.when}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      const cross = store.computeCrossEffects();
+      document.getElementById('stageOutfitChip').textContent = `着装：${cross.undressStage.label}`;
+      document.getElementById('hypnoBadge').textContent = cross.activeHypnoCount;
+      document.getElementById('openHypno').classList.toggle('has-active', cross.activeHypnoCount > 0);
+      document.getElementById('expNum').textContent = store.state.exposure.length;
+
+      const isBody = currentPanel === 'body';
+      document.getElementById('codexStage').classList.toggle('is-hidden', !isBody);
+      const zIdx = document.getElementById('zoneIndex');
+      zIdx.classList.toggle('is-hidden', !isBody);
+      const boundBodyZones = [...new Set(store.getSigils('body').map(s => s.targetId))];
+      const moddedBodyZones = [...new Set(store.getBodyMods().map(m => m.zoneId))];
+      stage.setBoundZones(boundBodyZones);
+
+      if (isBody) {
+        zIdx.innerHTML = ZONES.map(z => {
+          const hasBound = boundBodyZones.includes(z.id);
+          const hasMod = moddedBodyZones.includes(z.id);
+          return `<button class="zi-tab ${z.id === 'C' ? 'is-span2' : ''} ${z.id === currentZoneId ? 'is-active' : ''}" data-zone="${z.id}">
+            ${hasMod ? '<span class="zi-mod-dot">☤</span>' : ''}${z.id === 'C' ? '✦ ' : ''}${z.name}${hasBound ? '<span class="zi-sigil-dot">✡</span>' : ''}
+          </button>`;
+        }).join('');
+        zIdx.querySelectorAll('.zi-tab').forEach(b => b.addEventListener('click', () => selectZone(b.dataset.zone)));
+      }
+
+      const ledger = document.getElementById('ledger');
+      if (currentPanel === 'resume') renderResume(ledger);
+      else if (currentPanel === 'body') renderBody(ledger);
+      else if (currentPanel === 'bag') renderBag(ledger);
+      else if (currentPanel === 'psych') renderPsych(ledger);
+      else renderOutfit(ledger);
+
+      ledger.querySelectorAll('[data-fold]').forEach(b => {
+        b.addEventListener('click', () => {
+          innerExpanded[b.dataset.fold] = !innerExpanded[b.dataset.fold];
+          renderAll();
+        });
+      });
+      ledger.querySelectorAll('[data-opensigil]').forEach(b => {
+        b.addEventListener('click', () => openSigilModal(b.dataset.opensigil, b.dataset.sigiltgt || ''));
+      });
+      ledger.querySelectorAll('[data-delsigil]').forEach(b => {
+        b.addEventListener('click', () => { store.removeLocalSigil(b.dataset.delsigil); renderAll(); showToast('已解除该局部刻印'); });
+      });
+      ledger.querySelectorAll('[data-opensurg]').forEach(b => {
+        b.addEventListener('click', () => openSurgeryModal(b.dataset.opensurg));
+      });
+      ledger.querySelectorAll('[data-delmod]').forEach(b => {
+        b.addEventListener('click', () => { store.removeBodyMod(b.dataset.delmod); renderAll(); showToast('已在编修视角移除该改造记录'); });
+      });
+
+      if (isBody) setTimeout(() => stage.resize(), 60);
+    }
+
+    // ========== 永久「☤ 炼金施术台」弹窗逻辑 ==========
+    let surgSelectedCat = SURGERY_CONFIG.categories[0];
+    function openSurgeryModal(defaultZoneId = 'C') {
+      const zSel = document.getElementById('surgZone');
+      const sSel = document.getElementById('surgSubSite');
+      const bodyZones = ZONES.filter(z => z.id !== 'ALL');
+      zSel.innerHTML = bodyZones.map(z => `<option value="${z.id}" ${z.id === defaultZoneId ? 'selected' : ''}>${z.name}</option>`).join('');
+
+      const syncSubSites = (preferSub = '') => {
+        const subs = SURGERY_CONFIG.subSites[zSel.value] || [zSel.options[zSel.selectedIndex]?.text || zSel.value];
+        sSel.innerHTML = subs.map(s => `<option value="${s}" ${s === preferSub ? 'selected' : ''}>${s}</option>`).join('');
+      };
+      zSel.onchange = () => syncSubSites();
+      syncSubSites();
+
+      const catsEl = document.getElementById('surgCats');
+      const renderCats = () => {
+        catsEl.innerHTML = SURGERY_CONFIG.categories.map(c => `<button type="button" class="bm-tab ${c === surgSelectedCat ? 'is-active' : ''}" data-scat="${c}">${c}</button>`).join('');
+        catsEl.querySelectorAll('[data-scat]').forEach(b => b.addEventListener('click', () => { surgSelectedCat = b.dataset.scat; renderCats(); }));
+      };
+      renderCats();
+
+      const presetsEl = document.getElementById('surgPresets');
+      presetsEl.innerHTML = SURGERY_CONFIG.presets.map((p, idx) => `<button type="button" class="pool-chip" data-sp="${idx}">${p.category}：${p.name}</button>`).join('');
+      presetsEl.querySelectorAll('[data-sp]').forEach(b => b.addEventListener('click', () => {
+        const p = SURGERY_CONFIG.presets[Number(b.dataset.sp)];
+        zSel.value = p.zoneId;
+        syncSubSites(p.subSite);
+        surgSelectedCat = p.category;
+        renderCats();
+        document.getElementById('surgName').value = p.name;
+        document.getElementById('surgVis').value = p.visibility;
+        document.getElementById('surgDetail').value = p.detail;
+        document.getElementById('surgSide').value = p.sideEffect;
+      }));
+
+      // 默认预填匹配当前部位的范例（若无则清空留给用户自由手写）
+      const initPreset = SURGERY_CONFIG.presets.find(p => p.zoneId === defaultZoneId);
+      if (initPreset) {
+        syncSubSites(initPreset.subSite);
+        surgSelectedCat = initPreset.category;
+        renderCats();
+        document.getElementById('surgName').value = initPreset.name;
+        document.getElementById('surgVis').value = initPreset.visibility;
+        document.getElementById('surgDetail').value = initPreset.detail;
+        document.getElementById('surgSide').value = initPreset.sideEffect;
+      } else {
+        document.getElementById('surgName').value = '';
+        document.getElementById('surgVis').value = 'internal';
+        document.getElementById('surgDetail').value = '';
+        document.getElementById('surgSide').value = '';
+      }
+      document.getElementById('surgeryModal').classList.add('is-open');
+    }
+
+    document.getElementById('surgClose').addEventListener('click', () => document.getElementById('surgeryModal').classList.remove('is-open'));
+    document.getElementById('surgCancel').addEventListener('click', () => document.getElementById('surgeryModal').classList.remove('is-open'));
+    document.getElementById('surgeryModal').addEventListener('click', e => { if (e.target.id === 'surgeryModal') document.getElementById('surgeryModal').classList.remove('is-open'); });
+    document.getElementById('surgSubmit').addEventListener('click', () => {
+      const zoneId = document.getElementById('surgZone').value;
+      const subSite = document.getElementById('surgSubSite').value;
+      const name = document.getElementById('surgName').value;
+      const visibility = document.getElementById('surgVis').value;
+      const detail = document.getElementById('surgDetail').value;
+      const sideEffect = document.getElementById('surgSide').value;
+      if (store.addBodyMod({ zoneId, subSite, category: surgSelectedCat, name, detail, visibility, sideEffect })) {
+        document.getElementById('surgeryModal').classList.remove('is-open');
+        renderAll();
+        showToast(`已在「${subSite}」封术【${name}】（🔒永久不可逆）`);
+      } else {
+        showToast('请填写造物名称与机能描述');
+      }
+    });
+
+    // ========== 统一「✡ 刻下局部刻印」弹窗逻辑 ==========
+    let smScope = 'body';
+    let smSelectedType = '';
+    function getScopeTargets(scope) {
+      if (scope === 'body') return ZONES.filter(z => z.id !== 'ALL').map(z => ({ id: z.id, label: z.name }));
+      if (scope === 'outfit') return [
+        { id: 'top', label: '上身长袍' }, { id: 'bottom', label: '下身长裙' },
+        { id: 'inner', label: '贴身亵衣' }, { id: 'bondage', label: '衣下束缚' },
+        { id: 'bodyMark', label: '腰窝刻字' }, { id: 'collar', label: '代穿项圈' }
+      ];
+      if (scope === 'bag') return [
+        ...store.state.bag.surface.map(x => ({ id: x.id, label: x.name })),
+        ...store.state.bag.inner.map(x => ({ id: x.id, label: x.name }))
+      ];
+      return [
+        { id: 'trueName', label: '真名' }, { id: 'identity', label: '公开身份' },
+        { id: 'goal', label: '当前目的' }, { id: 'voice', label: '语感声口' }
+      ];
+    }
+
+    function openSigilModal(scope, defaultTargetId = '') {
+      smScope = scope;
+      const cfg = SIGIL_CONFIG[scope];
+      document.getElementById('smTitle').textContent = `✡ 刻下${cfg.label}`;
+
+      const targets = getScopeTargets(scope);
+      const sel = document.getElementById('smTarget');
+      sel.innerHTML = targets.map(t => `<option value="${t.id}" ${t.id === defaultTargetId ? 'selected' : ''}>${t.label}</option>`).join('');
+
+      const typesEl = document.getElementById('smTypes');
+      const presetsEl = document.getElementById('smPresets');
+
+      const renderTypes = () => {
+        typesEl.innerHTML = cfg.types.map(tp => `<button type="button" class="bm-tab ${tp === smSelectedType ? 'is-active' : ''}" data-smtype="${tp}">${tp}</button>`).join('');
+        typesEl.querySelectorAll('[data-smtype]').forEach(b => b.addEventListener('click', () => {
+          smSelectedType = b.dataset.smtype;
+          renderTypes();
+          // 切换类型时自动填入该目标对应类型的精准范例
+          const tid = sel.value;
+          const tlbl = sel.options[sel.selectedIndex]?.text || tid;
+          const matched = cfg.getPresets(tid, tlbl).find(p => p.type === smSelectedType);
+          if (matched) {
+            document.getElementById('smRule').value = matched.rule;
+            document.getElementById('smStrength').value = String(matched.strength);
+          }
+        }));
+      };
+
+      const refreshPresetsForTarget = () => {
+        const tid = sel.value;
+        const tlbl = sel.options[sel.selectedIndex]?.text || tid;
+        const presets = cfg.getPresets(tid, tlbl);
+        smSelectedType = presets[0].type;
+        renderTypes();
+        presetsEl.innerHTML = presets.map((p, idx) => `<button type="button" class="pool-chip" data-smp="${idx}">${p.type}：${p.rule.slice(0, 12)}…</button>`).join('');
+        presetsEl.querySelectorAll('[data-smp]').forEach(b => b.addEventListener('click', () => {
+          const p = presets[Number(b.dataset.smp)];
+          smSelectedType = p.type;
+          renderTypes();
+          document.getElementById('smRule').value = p.rule;
+          document.getElementById('smStrength').value = String(p.strength);
+        }));
+        document.getElementById('smRule').value = presets[0].rule;
+        document.getElementById('smStrength').value = String(presets[0].strength);
+      };
+
+      sel.onchange = refreshPresetsForTarget;
+      refreshPresetsForTarget();
+      document.getElementById('sigilModal').classList.add('is-open');
+    }
+
+    document.getElementById('smClose').addEventListener('click', () => document.getElementById('sigilModal').classList.remove('is-open'));
+    document.getElementById('smCancel').addEventListener('click', () => document.getElementById('sigilModal').classList.remove('is-open'));
+    document.getElementById('sigilModal').addEventListener('click', e => { if (e.target.id === 'sigilModal') document.getElementById('sigilModal').classList.remove('is-open'); });
+    document.getElementById('smSubmit').addEventListener('click', () => {
+      const sel = document.getElementById('smTarget');
+      const targetId = sel.value;
+      const targetLabel = sel.options[sel.selectedIndex]?.text || targetId;
+      const rule = document.getElementById('smRule').value;
+      const strength = Number(document.getElementById('smStrength').value);
+      if (store.addLocalSigil({ scope: smScope, targetId, targetLabel, type: smSelectedType, rule, strength })) {
+        document.getElementById('sigilModal').classList.remove('is-open');
+        renderAll();
+        showToast(`已在「${targetLabel}」刻下【${smSelectedType}】局部刻印`);
+      }
+    });
+
+    // 全局事件代理：点击任意 ? 徽标弹出羊皮纸眉批注解
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.help-dot[data-note]');
+      if (btn) { e.stopPropagation(); openNote(btn.dataset.note); }
+    });
+    document.getElementById('noteClose').addEventListener('click', () => document.getElementById('noteMask').classList.remove('is-open'));
+    document.getElementById('noteMask').addEventListener('click', (e) => { if (e.target.id === 'noteMask') document.getElementById('noteMask').classList.remove('is-open'); });
+
+    // 玩家态 / GM态 双模式切换
+    document.querySelectorAll('#modeSwitch .ms-btn').forEach(b => b.addEventListener('click', () => {
+      appMode = b.dataset.mode;
+      document.querySelectorAll('#modeSwitch .ms-btn').forEach(x => x.classList.toggle('is-active', x === b));
+      renderAll();
+      showToast(isGM() ? '已切至「编修视角」：全展开里栏，可自由调整上限与底值' : '已切至「扮演视角」：按见闻解锁里栏与推断态');
+    }));
+
+    // 五板块切换
+    document.querySelectorAll('#drawerNav .dn-btn').forEach(b => b.addEventListener('click', () => {
+      currentPanel = b.dataset.panel;
+      document.querySelectorAll('#drawerNav .dn-btn').forEach(x => x.classList.toggle('is-active', x === b));
+      document.getElementById('ledger').scrollTop = 0;
+      renderAll();
+    }));
+
+    // 3D 视窗控制
+    document.getElementById('foldBtn').addEventListener('click', () => {
+      isCompact = !isCompact;
+      document.getElementById('codexStage').classList.toggle('is-compact', isCompact);
+      document.getElementById('foldBtn').textContent = isCompact ? '展开图谱' : '折叠图谱';
+      setTimeout(() => stage.resize(), 260);
+    });
+    document.querySelectorAll('#sealRail .seal-jump').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.reset) { selectZone('ALL'); syncXray(false); return; }
+      if (b.dataset.xray === 'brain') {
+        syncXray('brain');
+        showToast('脑域透视已启阵（常识覆写轨位于「心理活动」板块）');
+        return;
+      }
+      innerExpanded.body = true;
+      selectZone(b.dataset.zone, b.dataset.page);
+    }));
+
+    // 催眠抽屉
+    document.getElementById('openHypno').addEventListener('click', () => {
+      hypnoIntent = store.state.psych.hypnosis.activeIds.length ? 'active_only' : 'want';
+      renderHypnoDrawer();
+      document.getElementById('hypnoDrawer').classList.add('is-open');
+    });
+    document.getElementById('closeHypno').addEventListener('click', () => document.getElementById('hypnoDrawer').classList.remove('is-open'));
+    document.getElementById('doneHypnoBtn').addEventListener('click', () => document.getElementById('hypnoDrawer').classList.remove('is-open'));
+    document.getElementById('depSlider').addEventListener('input', e => { store.setDependency(Number(e.target.value)); renderHypnoDrawer(); });
+    document.getElementById('hypnoSearch').addEventListener('input', e => { hypnoQuery = e.target.value.trim(); renderHypnoDrawer(); });
+    document.getElementById('hypnoStrFilter').addEventListener('change', e => { hypnoStr = Number(e.target.value); renderHypnoDrawer(); });
+    document.getElementById('clearHypnoBtn').addEventListener('click', () => { store.clearAllHypno(); renderHypnoDrawer(); renderAll(); showToast('已解除全部暗示，数值回落至原本底质'); });
+
+    // 暴露账本抽屉
+    document.getElementById('openExposure').addEventListener('click', () => { renderExposureDrawer(); document.getElementById('exposureDrawer').classList.add('is-open'); });
+    document.getElementById('closeExposure').addEventListener('click', () => document.getElementById('exposureDrawer').classList.remove('is-open'));
+    document.getElementById('doneExpBtn').addEventListener('click', () => document.getElementById('exposureDrawer').classList.remove('is-open'));
+    document.getElementById('addExpBtn').addEventListener('click', () => {
+      const w = document.getElementById('expWho');
+      const f = document.getElementById('expField');
+      const h = document.getElementById('expHow');
+      if (store.addExposure(w.value, f.value, h.value)) {
+        w.value = ''; f.value = '';
+        renderExposureDrawer(); renderAll();
+        showToast('已记入暴露账本（不可撤回）');
+      }
+    });
+
+    // SillyTavern 导出弹窗（带实时字数与 Token 估算 + 防剧透视角约束）
+    function renderST() {
+      const c = document.getElementById('stCode');
+      const blindWrap = document.getElementById('stBlindWrap');
+      const blindInner = document.getElementById('stBlindInner').checked;
+      blindWrap.style.display = stTab === 'full' ? 'flex' : 'none';
+      let txt = '';
+      if (stTab === 'full') txt = store.exportSTPrompt(false, { blindInner });
+      else if (stTab === 'surface') txt = store.exportSTPrompt(true);
+      else if (stTab === 'codex') txt = store.exportCodexLog();
+      else txt = store.exportSpecJSON();
+      c.textContent = txt;
+      const chars = txt.length;
+      const tokLow = Math.round(chars * (stTab === 'json' ? 0.55 : 0.85));
+      const tokHigh = Math.round(chars * (stTab === 'json' ? 0.75 : 1.15));
+      document.getElementById('stTokenMeta').textContent =
+        `当前导出：${chars} 字 · 约合 ${tokLow}–${tokHigh} tokens${stTab === 'full' ? '（已自动省略常态基线轨）' : ''}`;
+    }
+    document.getElementById('stBlindInner').addEventListener('change', renderST);
+    document.getElementById('openST').addEventListener('click', () => { renderST(); document.getElementById('stModal').classList.add('is-open'); });
+    document.getElementById('stClose').addEventListener('click', () => document.getElementById('stModal').classList.remove('is-open'));
+    document.getElementById('stModal').addEventListener('click', e => { if (e.target.id === 'stModal') document.getElementById('stModal').classList.remove('is-open'); });
+    document.querySelectorAll('#stTabs .st-tab').forEach(b => b.addEventListener('click', () => {
+      stTab = b.dataset.tab;
+      document.querySelectorAll('#stTabs .st-tab').forEach(x => x.classList.toggle('is-active', x === b));
+      renderST();
+    }));
+    document.getElementById('stCopy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('stCode').textContent); showToast('已复制至剪贴板'); } catch {}
+    });
+    document.getElementById('stImport').addEventListener('click', () => {
+      const raw = prompt('请粘贴先前导出的 JSON 状态文本：');
+      if (!raw) return;
+      if (store.importJSON(raw)) {
+        renderST(); renderAll(); showToast('已成功导入角色状态');
+      } else {
+        showToast('JSON 格式有误，未能导入');
+      }
+    });
+    document.getElementById('stReset').addEventListener('click', () => { store.resetAll(); previewUndressLevel = null; renderST(); renderAll(); showToast('已重置全部状态'); });
+
+    // SillyTavern 原生插件双向桥接（独立打开时自动静默，仅在 ?st_embed=1 嵌入酒馆时启用）
+    const isStEmbed = new URLSearchParams(location.search).get('st_embed') === '1' && window.parent !== window;
+    if (isStEmbed) {
+      document.body.classList.add('st-embed');
+      let suppressPost = false;
+      const postSync = () => {
+        if (suppressPost) return;
+        const blindInner = !!document.getElementById('stBlindInner')?.checked;
+        window.parent.postMessage({
+          type: 'codex:stateUpdated',
+          payload: {
+            state: structuredClone(store.state),
+            blindInner,
+            promptFull: store.exportSTPrompt(false, { blindInner: false }),
+            promptFullBlind: store.exportSTPrompt(false, { blindInner: true }),
+            promptSurface: store.exportSTPrompt(true)
+          }
+        }, '*');
+      };
+      store.subscribe(postSync);
+      document.getElementById('stBlindInner').addEventListener('change', postSync);
+      window.addEventListener('message', (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'st:loadState') {
+          suppressPost = true;
+          try {
+            if (typeof msg.blindInner === 'boolean') {
+              document.getElementById('stBlindInner').checked = msg.blindInner;
+            }
+            store.loadStateObject(msg.state || null, { silent: true });
+            previewUndressLevel = null;
+            renderAll();
+            if (document.getElementById('stModal').classList.contains('is-open')) renderST();
+          } finally {
+            suppressPost = false;
+          }
+          postSync();
+        } else if (msg.type === 'st:requestSync') {
+          postSync();
+        }
+      });
+      renderAll();
+      window.parent.postMessage({ type: 'codex:ready' }, '*');
+    } else {
+      renderAll();
+    }
+  </script>
+</body>
+</html>

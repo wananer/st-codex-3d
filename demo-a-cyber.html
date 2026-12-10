@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>方向 A · 全息躯壳生物透视终端 | 躯壳观测台</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-outer: #03060a;
+      --bg-app: #070c14;
+      --bg-panel: #0b1320;
+      --bg-card: #101b2d;
+      --border: rgba(56, 189, 248, 0.22);
+      --border-strong: rgba(56, 189, 248, 0.55);
+      --text-main: #e2f1ff;
+      --text-sub: #7ca3c6;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --danger: #fb7185;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; background: var(--bg-outer);
+      color: var(--text-main); font-family: var(--font-sans); overflow: hidden;
+    }
+
+    /* 桌面端居中手机框，移动端全屏 */
+    .shell-wrap {
+      height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #0d1d33 0%, #03060a 70%);
+    }
+    .demo-nav {
+      display: flex; gap: 6px; margin-bottom: 10px; font-size: 12px;
+      background: rgba(11,19,32,0.85); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .demo-nav a {
+      color: var(--text-sub); text-decoration: none; padding: 4px 12px; border-radius: 999px; transition: .2s;
+    }
+    .demo-nav a.is-cur { background: var(--accent); color: #04101d; font-weight: 600; }
+    .phone {
+      width: 100%; max-width: 412px; height: min(860px, calc(100dvh - 52px));
+      background: var(--bg-app); border: 1px solid var(--border); border-radius: 26px;
+      overflow: hidden; display: flex; flex-direction: column; position: relative;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(56,189,248,0.1);
+    }
+    @media (max-width: 480px) {
+      .demo-nav { display: none; }
+      .phone { max-width: 100%; height: 100dvh; border-radius: 0; border: none; }
+    }
+
+    /* 上半区 3D 视窗 */
+    .stage-wrap {
+      position: relative; height: 42%; min-height: 230px; flex-shrink: 0;
+      background: radial-gradient(ellipse at 50% 60%, #0f2542 0%, #060b12 75%);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .stage-wrap::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(56,189,248,0.06) 1px, transparent 1px);
+      background-size: 100% 24px; opacity: 0.45;
+    }
+    .canvas-host { position: absolute; inset: 0; }
+
+    /* 顶部 HUD 栏 */
+    .hud-top {
+      position: absolute; top: 8px; left: 10px; right: 10px; z-index: 6;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
+    }
+    .hud-top > * { pointer-events: auto; }
+    .hud-brand {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(7,12,20,0.78); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px;
+    }
+    .hud-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .hud-title { font-size: 12px; font-weight: 600; letter-spacing: .5px; }
+    .hud-pills {
+      display: flex; gap: 3px; background: rgba(7,12,20,0.78); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 8px; padding: 2px;
+    }
+    .hud-pill {
+      border: none; background: transparent; color: var(--text-sub); font-size: 11px;
+      padding: 4px 7px; border-radius: 6px; cursor: pointer; font-family: var(--font-sans);
+    }
+    .hud-pill.is-active { background: rgba(56,189,248,0.22); color: var(--accent); font-weight: 600; }
+
+    /* 右下快捷透视按钮 */
+    .xray-quick {
+      position: absolute; right: 10px; bottom: 10px; z-index: 6;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .xq-btn {
+      border: 1px solid var(--border); background: rgba(7,12,20,0.76); backdrop-filter: blur(6px);
+      color: var(--text-sub); font-size: 10px; padding: 4px 7px; border-radius: 6px;
+      cursor: pointer; display: flex; align-items: center; gap: 4px; font-family: var(--font-mono);
+    }
+    .xq-btn .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .xq-btn.is-active { border-color: var(--accent); color: #fff; background: rgba(56,189,248,0.25); }
+
+    /* 左下透视激活横幅 */
+    .xray-banner {
+      position: absolute; left: 10px; bottom: 10px; z-index: 6;
+      background: rgba(7,12,20,0.82); border: 1px solid rgba(236,72,153,0.55);
+      border-left: 3px solid #ec4899; border-radius: 6px; padding: 5px 9px;
+      display: none; flex-direction: column; gap: 2px; backdrop-filter: blur(6px);
+    }
+    .xray-banner.is-show { display: flex; }
+    .xray-banner .xb-t { font-size: 11px; font-weight: 600; color: #f9a8d4; }
+    .xray-banner .xb-s { font-size: 10px; font-family: var(--font-mono); color: var(--text-sub); }
+
+    /* 3D 热点 */
+    .hs-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+    .hs-dot {
+      position: absolute; pointer-events: auto; border: none; background: transparent;
+      display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 3px;
+    }
+    .hs-core {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(56,189,248,0.85); border: 1.5px solid #e0f2fe;
+      box-shadow: 0 0 10px rgba(56,189,248,0.85); transition: .18s;
+    }
+    .hs-sub .hs-core { width: 7px; height: 7px; background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
+    .hs-label {
+      font-size: 10px; color: #dbeafe; background: rgba(7,12,20,0.8);
+      border: 1px solid rgba(56,189,248,0.35); border-radius: 4px; padding: 1px 5px;
+      white-space: nowrap;
+    }
+    .hs-sub .hs-label { border-color: rgba(245,158,11,0.45); color: #fde68a; }
+    .hs-dot.is-active .hs-core { transform: scale(1.35); background: #fff; box-shadow: 0 0 14px #38bdf8; }
+    .hs-dot.is-active .hs-label { background: var(--accent); color: #04101d; font-weight: 700; }
+
+    /* 下半区编辑器 */
+    .editor {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg-panel);
+    }
+
+    /* 11 部位横向滚动栏 */
+    .zone-strip {
+      display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; flex-shrink: 0;
+      border-bottom: 1px solid var(--border); scrollbar-width: none;
+    }
+    .zone-strip::-webkit-scrollbar { display: none; }
+    .zone-tab {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-sub); font-size: 12px; padding: 5px 10px; border-radius: 8px;
+      cursor: pointer; display: flex; align-items: center; gap: 4px;
+    }
+    .zone-tab .zcode { font-family: var(--font-mono); font-size: 10px; opacity: 0.7; }
+    .zone-tab.is-active {
+      background: rgba(56,189,248,0.18); border-color: var(--accent); color: #fff; font-weight: 600;
+    }
+
+    /* 滚动内容区 */
+    .editor-scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 72px; display: flex; flex-direction: column; gap: 10px;
+      scrollbar-width: thin; scrollbar-color: rgba(56,189,248,0.32) transparent;
+    }
+
+    /* 次级部位快捷条 */
+    .sub-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .sub-strip-label { font-size: 10px; font-family: var(--font-mono); color: var(--accent-2); }
+    .sub-chip {
+      border: 1px solid rgba(245,158,11,0.35); background: rgba(245,158,11,0.08);
+      color: #fde68a; font-size: 11px; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .sub-chip.is-active { background: var(--accent-2); color: #1a1003; font-weight: 600; }
+
+    /* Gauge + Counter 遥测行 */
+    .telemetry-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .t-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .g-row { display: flex; flex-direction: column; gap: 5px; }
+    .g-row + .g-row { margin-top: 8px; }
+    .g-head { display: flex; justify-content: space-between; font-size: 11px; }
+    .g-val { font-family: var(--font-mono); color: var(--accent); font-weight: 600; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; margin: 2px 0;
+    }
+    .counter-box {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 96px;
+    }
+    .counter-label { font-size: 10px; color: var(--text-sub); }
+    .counter-ctrl { display: flex; align-items: center; gap: 6px; }
+    .c-btn {
+      width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+      background: rgba(56,189,248,0.12); color: var(--accent); font-size: 14px; cursor: pointer;
+    }
+    .c-num { font-family: var(--font-mono); font-size: 16px; font-weight: 700; min-width: 24px; text-align: center; }
+
+    /* Page 分页胶囊 */
+    .page-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .page-tab {
+      border: 1px solid var(--border); background: transparent; color: var(--text-sub);
+      font-size: 11px; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    }
+    .page-tab.is-active { background: var(--accent); color: #04101d; border-color: var(--accent); font-weight: 700; }
+    .page-tab .xray-tag { font-size: 9px; margin-left: 3px; opacity: 0.85; }
+
+    /* Track 档位卡 */
+    .track-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .track-card.has-xray { border-left: 3px solid #ec4899; }
+    .track-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .track-name-wrap { display: flex; align-items: center; gap: 6px; }
+    .axis-badge {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700; padding: 1px 5px;
+      border-radius: 4px; color: #fff;
+    }
+    .track-name { font-size: 13px; font-weight: 600; }
+    .track-cur { font-size: 11px; font-family: var(--font-mono); color: var(--accent); }
+    .track-segs { display: grid; gap: 4px; }
+    .seg-btn {
+      border: 1px solid rgba(56,189,248,0.22); background: rgba(7,12,20,0.65);
+      color: var(--text-sub); font-size: 11px; padding: 6px 2px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: .15s;
+    }
+    .seg-btn.is-passed { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.45); color: #bae6fd; }
+    .seg-btn.is-selected { background: var(--accent); border-color: var(--accent); color: #04101d; font-weight: 700; }
+    .track-hint {
+      font-size: 11px; line-height: 1.45; color: var(--text-sub);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* Chips 词条增删组 */
+    .chip-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .chip-head { display: flex; justify-content: space-between; align-items: center; }
+    .chip-title { font-size: 12px; font-weight: 600; }
+    .chip-meta { font-size: 10px; font-family: var(--font-mono); color: var(--text-sub); }
+    .chip-pool { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      border: 1px solid rgba(124,163,198,0.3); background: rgba(7,12,20,0.55);
+      color: var(--text-sub); font-size: 11px; padding: 4px 9px; border-radius: 999px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .chip-btn.is-on { background: rgba(56,189,248,0.22); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .chip-del { font-size: 10px; opacity: 0.75; margin-left: 2px; color: var(--danger); }
+    .chip-add-row { display: flex; gap: 6px; }
+    .chip-input {
+      flex: 1; background: rgba(7,12,20,0.8); border: 1px solid var(--border); border-radius: 7px;
+      color: var(--text-main); font-size: 12px; padding: 5px 8px; outline: none;
+    }
+    .chip-input:focus { border-color: var(--accent); }
+    .chip-add-btn {
+      border: 1px solid var(--accent); background: rgba(56,189,248,0.16); color: var(--accent);
+      font-size: 11px; padding: 0 10px; border-radius: 7px; cursor: pointer; font-weight: 600;
+    }
+
+    /* 底部 SillyTavern 同步栏 */
+    .st-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
+      background: rgba(7,12,20,0.92); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border); padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .st-diff-info { font-size: 11px; font-family: var(--font-mono); color: var(--text-sub); }
+    .st-diff-info b { color: var(--accent-2); }
+    .st-sync-btn {
+      border: none; background: var(--accent); color: #04101d; font-size: 12px; font-weight: 700;
+      padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    }
+
+    /* 共享弹窗样式 */
+    .st-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .st-modal-backdrop.is-open { display: flex; }
+    .st-modal {
+      width: 100%; max-width: 390px; background: var(--bg-panel); border: 1px solid var(--border-strong);
+      border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .st-modal-head { display: flex; justify-content: space-between; align-items: flex-start; }
+    .st-modal-title { font-size: 14px; font-weight: 700; }
+    .st-modal-sub { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .st-close-btn { border: none; background: transparent; color: var(--text-sub); font-size: 16px; cursor: pointer; }
+    .st-tabs { display: flex; gap: 6px; }
+    .st-tab {
+      flex: 1; border: 1px solid var(--border); background: transparent; color: var(--text-sub);
+      font-size: 11px; padding: 6px; border-radius: 7px; cursor: pointer;
+    }
+    .st-tab.is-active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .st-code {
+      margin: 0; max-height: 260px; overflow: auto; background: #05080f; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-size: 11px; font-family: var(--font-mono);
+      white-space: pre-wrap; word-break: break-word; color: #bae6fd; line-height: 1.5;
+    }
+    .st-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+    .st-btn { padding: 7px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .st-btn-ghost { border: 1px solid var(--border); background: transparent; color: var(--text-sub); }
+    .st-btn-primary { border: none; background: var(--accent); color: #04101d; }
+    .st-toast {
+      position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #0f172a; border: 1px solid var(--accent); color: #fff; font-size: 12px;
+      padding: 8px 14px; border-radius: 999px; opacity: 0; pointer-events: none; transition: .2s; z-index: 60;
+    }
+    .st-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="shell-wrap">
+    <nav class="demo-nav">
+      <a href="./index.html">总览</a>
+      <a href="./demo-a-cyber.html" class="is-cur">方向 A · 全息透视</a>
+      <a href="./demo-b-arcane.html">方向 B · 魔导人偶</a>
+      <a href="./demo-c-minimal.html">方向 C · 极简切层</a>
+    </nav>
+
+    <div class="phone">
+      <!-- 上半区 3D 全息透视视窗 -->
+      <div class="stage-wrap">
+        <div class="canvas-host" id="stage"></div>
+
+        <div class="hud-top">
+          <div class="hud-brand">
+            <span class="hud-dot"></span>
+            <span class="hud-title">BIO-RIG · 躯壳观测台</span>
+          </div>
+          <div class="hud-pills" id="viewPills">
+            <button class="hud-pill is-active" data-mode="shell">外壳</button>
+            <button class="hud-pill" data-mode="xray">透视</button>
+            <button class="hud-pill" data-mode="inner">内构</button>
+          </div>
+        </div>
+
+        <div class="xray-banner" id="xrayBanner">
+          <span class="xb-t" id="xbTitle">脑部透视</span>
+          <span class="xb-s" id="xbSub">CEREBRAL LAYER · ACTIVE</span>
+        </div>
+
+        <div class="xray-quick" id="xrayQuick">
+          <button class="xq-btn" data-xray="brain" data-zone="M" data-page="M-brain"><span class="dot" style="background:#ec4899"></span>脑部</button>
+          <button class="xq-btn" data-xray="throat" data-zone="M" data-page="M-throat"><span class="dot" style="background:#38bdf8"></span>咽喉</button>
+          <button class="xq-btn" data-xray="stomach" data-zone="W" data-page="W-deep"><span class="dot" style="background:#f59e0b"></span>胃腔</button>
+          <button class="xq-btn" data-xray="uterus" data-zone="C" data-page="C-inner"><span class="dot" style="background:#a855f7"></span>子宫</button>
+          <button class="xq-btn" data-reset="1">复位</button>
+        </div>
+      </div>
+
+      <!-- 下半区单手状态编辑器 -->
+      <div class="editor">
+        <div class="zone-strip" id="zoneStrip"></div>
+        <div class="editor-scroll" id="editorBody"></div>
+      </div>
+
+      <div class="st-bar">
+        <div class="st-diff-info">ST 变更队列：<b id="diffCount">0</b> 项</div>
+        <button class="st-sync-btn" id="openST">同步 / 导出 ST</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { AXES, ZONES, SUB_HOTSPOTS, TRACKS, CHIP_GROUPS, XRAY_REGISTRY, createStore } from './shared/data.js';
+    import { BodyStage3D } from './shared/scene3d.js';
+    import { mountSTModal } from './shared/st-modal.js';
+
+    const store = createStore();
+    const stModal = mountSTModal(store);
+
+    let currentZoneId = 'ALL';
+    let currentPageId = 'ALL-main';
+    let currentSubId = null;
+    const expandedChips = new Set();
+
+    const stage = new BodyStage3D(document.getElementById('stage'), {
+      theme: 'cyber',
+      onSelectZone: (zid) => selectZone(zid),
+      onSelectSub: (sub) => {
+        currentSubId = sub.id;
+        if (currentZoneId !== sub.parent) selectZone(sub.parent, null, false);
+        renderEditor();
+        stModal.showToast(`聚焦次级热点：${sub.name}（${sub.note}）`);
+      }
+    });
+
+    function syncXrayForPage(pageObj) {
+      const banner = document.getElementById('xrayBanner');
+      const xrayId = pageObj?.xray || null;
+      document.querySelectorAll('#xrayQuick .xq-btn[data-xray]').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.xray === xrayId);
+      });
+      if (xrayId && XRAY_REGISTRY[xrayId]) {
+        const cfg = XRAY_REGISTRY[xrayId];
+        // 计算该页主透视轨道的当前档位比例，实时驱动 3D 内构大小与脉冲
+        const pageTracks = TRACKS.filter(t => t.page === pageObj.id && t.xray === xrayId);
+        let ratio = 0.45;
+        if (pageTracks.length) {
+          const t = pageTracks[0];
+          ratio = (store.state.tracks[t.id] + 1) / t.levels.length;
+        }
+        stage.setXray(xrayId, ratio);
+        document.getElementById('xbTitle').textContent = `${cfg.name} · 已锁定`;
+        document.getElementById('xbSub').textContent = `${cfg.sub} · 强度 ${Math.round(ratio * 100)}%`;
+        banner.style.borderLeftColor = cfg.color;
+        banner.classList.add('is-show');
+      } else {
+        stage.setXray(null);
+        banner.classList.remove('is-show');
+      }
+    }
+
+    function selectZone(zid, pageId = null, moveCam = true) {
+      currentZoneId = zid;
+      currentSubId = null;
+      const z = ZONES.find(x => x.id === zid) || ZONES[0];
+      currentPageId = pageId || z.pages[0].id;
+      const pageObj = z.pages.find(p => p.id === currentPageId) || z.pages[0];
+      if (moveCam) stage.focusZone(zid);
+      syncXrayForPage(pageObj);
+      renderZones();
+      renderEditor();
+    }
+
+    function renderZones() {
+      const strip = document.getElementById('zoneStrip');
+      strip.innerHTML = ZONES.map(z => `
+        <button class="zone-tab ${z.id === currentZoneId ? 'is-active' : ''}" data-zone="${z.id}">
+          <span class="zcode">${z.id}</span>${z.name}
+        </button>
+      `).join('');
+      strip.querySelectorAll('.zone-tab').forEach(btn => {
+        btn.addEventListener('click', () => selectZone(btn.dataset.zone));
+      });
+    }
+
+    function renderEditor() {
+      const body = document.getElementById('editorBody');
+      const z = ZONES.find(x => x.id === currentZoneId) || ZONES[0];
+      const subs = SUB_HOTSPOTS.filter(s => s.parent === z.id);
+      const tracks = TRACKS.filter(t => t.zone === z.id && t.page === currentPageId);
+      const chips = CHIP_GROUPS.filter(cg => cg.zone === z.id || (cg.zone === 'BY_ZONE' && z.id !== 'ALL'));
+
+      let html = '';
+
+      // 次级热点条
+      if (subs.length) {
+        html += `<div class="sub-strip"><span class="sub-strip-label">SUB-PINS //</span>${
+          subs.map(s => `<button class="sub-chip ${currentSubId === s.id ? 'is-active' : ''}" data-sub="${s.id}">${s.name}</button>`).join('')
+        }</div>`;
+      }
+
+      // Gauge + Counter
+      html += `<div class="telemetry-grid">
+        <div class="t-card">${z.gauges.map(g => {
+          const val = store.state.gauges[g.id];
+          return `<div class="g-row">
+            <div class="g-head"><span>${g.name}</span><span class="g-val" data-gval="${g.id}">${val}${g.unit}</span></div>
+            <input type="range" min="0" max="100" value="${val}" data-gauge="${g.id}" />
+          </div>`;
+        }).join('')}</div>
+        <div class="t-card counter-box">
+          <div class="counter-label">${z.counter.name}</div>
+          <div class="counter-ctrl">
+            <button class="c-btn" data-cdelta="-1" data-cid="${z.counter.id}">−</button>
+            <span class="c-num">${store.state.counters[z.counter.id]}</span>
+            <button class="c-btn" data-cdelta="1" data-cid="${z.counter.id}">+</button>
+          </div>
+        </div>
+      </div>`;
+
+      // Page 分页
+      if (z.pages.length > 1) {
+        html += `<div class="page-tabs">${z.pages.map(p => `
+          <button class="page-tab ${p.id === currentPageId ? 'is-active' : ''}" data-page="${p.id}">
+            ${p.label}${p.xray ? '<span class="xray-tag">◎透视</span>' : ''}
+          </button>
+        `).join('')}</div>`;
+      }
+
+      // Tracks
+      html += tracks.map(t => {
+        const ax = AXES[t.axis] || AXES.S;
+        const val = store.state.tracks[t.id];
+        return `<div class="track-card ${t.xray ? 'has-xray' : ''}">
+          <div class="track-head">
+            <div class="track-name-wrap">
+              <span class="axis-badge" style="background:${ax.color}">${ax.code}</span>
+              <span class="track-name">${t.name}</span>
+            </div>
+            <span class="track-cur">${t.levels[val]} (${val + 1}/${t.levels.length})</span>
+          </div>
+          <div class="track-segs" style="grid-template-columns:repeat(${t.levels.length}, 1fr)">
+            ${t.levels.map((lv, idx) => `
+              <button class="seg-btn ${idx === val ? 'is-selected' : (idx < val ? 'is-passed' : '')}"
+                data-track="${t.id}" data-lv="${idx}">${lv}</button>
+            `).join('')}
+          </div>
+          <div class="track-hint">${t.hints[val]}</div>
+        </div>`;
+      }).join('');
+
+      // Chips 词条增删
+      html += chips.map(cg => {
+        const allItems = store.getChipList(cg);
+        const active = store.getActiveChips(cg, z.id);
+        const customList = store.state.customChips[cg.id] || [];
+        const isExpanded = expandedChips.has(cg.id);
+        const visibleItems = isExpanded ? allItems : allItems.slice(0, 10);
+        return `<div class="chip-card">
+          <div class="chip-head">
+            <span class="chip-title">${cg.name}（${cg.mode === 'single' ? '单选' : '多选'}）</span>
+            <span class="chip-meta">已选 ${active.length} / 词库 ${cg.wikiCount}</span>
+          </div>
+          <div class="chip-pool">
+            ${visibleItems.map(tag => {
+              const isOn = active.includes(tag);
+              const isCustom = customList.includes(tag);
+              return `<button class="chip-btn ${isOn ? 'is-on' : ''}" data-cg="${cg.id}" data-tag="${tag}">
+                ${tag}${isCustom ? `<span class="chip-del" data-del="${tag}" data-cg="${cg.id}">✕</span>` : ''}
+              </button>`;
+            }).join('')}
+            ${allItems.length > 10 ? `<button class="chip-btn" data-more="${cg.id}">${isExpanded ? '收起' : `更多 +${allItems.length - 10}`}</button>` : ''}
+          </div>
+          <div class="chip-add-row">
+            <input class="chip-input" data-addinput="${cg.id}" placeholder="输入自定义${cg.name}词条，回车新增..." />
+            <button class="chip-add-btn" data-addbtn="${cg.id}">+ 新增</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      body.innerHTML = html;
+
+      // 绑定交互
+      body.querySelectorAll('[data-sub]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = SUB_HOTSPOTS.find(x => x.id === btn.dataset.sub);
+          if (s) {
+            currentSubId = s.id;
+            stage.focusPoint(s.anchor, [0.22, 0.02, 0.56]);
+            renderEditor();
+          }
+        });
+      });
+
+      body.querySelectorAll('input[data-gauge]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          store.setGauge(inp.dataset.gauge, Number(inp.value));
+          const lbl = body.querySelector(`[data-gval="${inp.dataset.gauge}"]`);
+          if (lbl) lbl.textContent = `${inp.value}%`;
+          updateDiffBadge();
+        });
+      });
+
+      body.querySelectorAll('[data-cdelta]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.cid;
+          store.setCounter(cid, store.state.counters[cid] + Number(btn.dataset.cdelta));
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentPageId = btn.dataset.page;
+          const pageObj = z.pages.find(p => p.id === currentPageId);
+          syncXrayForPage(pageObj);
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-track]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tid = btn.dataset.track;
+          const lv = Number(btn.dataset.lv);
+          store.setTrack(tid, lv);
+          const t = TRACKS.find(x => x.id === tid);
+          if (t?.xray) {
+            const pageObj = z.pages.find(p => p.id === currentPageId);
+            syncXrayForPage(pageObj);
+          }
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-del]').forEach(del => {
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cg = CHIP_GROUPS.find(x => x.id === del.dataset.cg);
+          store.removeCustomChip(cg, z.id, del.dataset.del);
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cg = CHIP_GROUPS.find(x => x.id === btn.dataset.cg);
+          store.toggleChip(cg, z.id, btn.dataset.tag);
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-more]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.more;
+          if (expandedChips.has(id)) expandedChips.delete(id); else expandedChips.add(id);
+          renderEditor();
+        });
+      });
+
+      body.querySelectorAll('[data-addbtn]').forEach(btn => {
+        const doAdd = () => {
+          const id = btn.dataset.addbtn;
+          const inp = body.querySelector(`[data-addinput="${id}"]`);
+          const cg = CHIP_GROUPS.find(x => x.id === id);
+          if (store.addCustomChip(cg, z.id, inp.value)) {
+            inp.value = '';
+            renderEditor();
+            stModal.showToast(`已新增词条并激活`);
+          }
+        };
+        btn.addEventListener('click', doAdd);
+        const inp = body.querySelector(`[data-addinput="${btn.dataset.addbtn}"]`);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+      });
+
+      updateDiffBadge();
+    }
+
+    function updateDiffBadge() {
+      document.getElementById('diffCount').textContent = store.getDiffs().length;
+    }
+
+    // 视图模式切换
+    document.querySelectorAll('#viewPills .hud-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#viewPills .hud-pill').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        stage.setViewMode(btn.dataset.mode);
+      });
+    });
+
+    // 快捷透视跳转
+    document.querySelectorAll('#xrayQuick .xq-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.reset) {
+          selectZone('ALL');
+          return;
+        }
+        selectZone(btn.dataset.zone, btn.dataset.page);
+      });
+    });
+
+    document.getElementById('openST').addEventListener('click', () => stModal.open('prompt'));
+    store.subscribe(updateDiffBadge);
+
+    renderZones();
+    renderEditor();
+  </script>
+</body>
+</html>

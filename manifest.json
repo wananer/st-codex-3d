@@ -1,0 +1,12 @@
+{
+  "display_name": "魔导躯壳观测录 (Codex 3D)",
+  "loading_order": 100,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "wananer",
+  "version": "1.0.0",
+  "homePage": "https://github.com/wananer/st-codex-3d",
+  "auto_update": true
+}

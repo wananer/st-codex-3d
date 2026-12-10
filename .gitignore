@@ -1,0 +1,7 @@
+.cdp-profile/
+node_modules/
+_shot-*.png
+*.bak
+tools/
+.DS_Store
+Thumbs.db
