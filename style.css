@@ -148,3 +148,27 @@
   opacity: 0.78;
   line-height: 1.45;
 }
+
+/* 聊天正文中折叠后的 <状态变动> 羊皮纸印章 */
+.codex3d-delta-fold {
+  margin-top: 8px;
+  border: 1px dashed rgba(154, 107, 22, 0.55);
+  border-radius: 5px;
+  background: rgba(244, 234, 210, 0.12);
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.codex3d-delta-fold summary {
+  cursor: pointer;
+  color: #d8b26a;
+  font-weight: 700;
+  list-style: none;
+}
+
+.codex3d-delta-body {
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+  line-height: 1.45;
+}

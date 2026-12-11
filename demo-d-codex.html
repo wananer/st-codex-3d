@@ -396,6 +396,32 @@
     body.st-embed { background: transparent; }
     body.st-embed .shell-wrap { padding: 0; height: 100vh; }
     body.st-embed .phone { width: 100%; max-width: 100%; height: 100vh; max-height: none; border-radius: 0; border: none; box-shadow: none; }
+    .roster-bar {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 10px; background: rgba(74,51,34,0.06);
+      border-bottom: 1px solid rgba(74,51,34,0.16);
+      font-size: 10.5px;
+    }
+    .roster-sel {
+      flex: 1; min-width: 0; font-family: var(--font-serif); font-size: 11px; font-weight: 700;
+      background: rgba(255,250,240,0.85); color: var(--ink);
+      border: 1px solid rgba(74,51,34,0.3); border-radius: 4px; padding: 2px 5px;
+    }
+    .present-pill {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(34,120,74,0.45); background: rgba(34,120,74,0.12); color: #1a633b;
+      font-family: var(--font-serif); white-space: nowrap;
+    }
+    .present-pill.is-away {
+      border-color: rgba(74,51,34,0.35); background: rgba(74,51,34,0.08); color: var(--ink-soft);
+    }
+    .aware-btn {
+      font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 3px; cursor: pointer;
+      border: 1px solid rgba(107,33,168,0.38); background: rgba(107,33,168,0.1); color: var(--amethyst);
+      font-family: var(--font-serif);
+    }
+    .aware-btn.is-sus { border-color: rgba(180,83,9,0.5); background: rgba(180,83,9,0.12); color: #9a4a06; }
+    .aware-btn.is-known { border-color: rgba(158,42,43,0.45); background: rgba(158,42,43,0.12); color: var(--vermilion); }
   </style>
 </head>
 <body>
@@ -413,6 +439,13 @@
             <button class="help-dot" data-note="mode" aria-label="视角说明">?</button>
             <button class="hypno-pill" id="openHypno">✡ 暗示 <span id="hypnoBadge">0</span></button>
           </div>
+        </div>
+        <div class="roster-bar" id="rosterBar">
+          <span style="color:var(--ink-soft);white-space:nowrap">👤 花名册</span>
+          <select class="roster-sel" id="rosterSelect"></select>
+          <button type="button" class="present-pill" id="rosterPresentBtn" title="仅「在场」角色会注入本轮提示词">● 在场</button>
+          <button type="button" class="ink-step" id="rosterAddBtn" style="padding:2px 6px">+ 角色</button>
+          <button type="button" class="ink-step" id="rosterDelBtn" style="padding:2px 5px;display:none" title="删除当前角色">✕</button>
         </div>
         <div class="drawer-nav" id="drawerNav">
           <button class="dn-btn" data-panel="resume">人物简历</button>
@@ -700,12 +733,88 @@
       ZONES, SUB_HOTSPOTS, TRACKS, CHIP_GROUPS, XRAY_REGISTRY,
       HYPNO_STRENGTH, HYPNO_INTENTS, UNSEEN_CONCEPTS, HYPNO_MODES,
       WORLD_SWITCHES, UNDRESS_STAGES, MARK_VISIBILITY, EXPOSURE_TRIGGERS, SIGIL_CONFIG, SURGERY_CONFIG,
+      AWARENESS_LEVELS, PHYSIO_CONFIG, parseDeltaBlock,
       createFivePanelStore
     } from './shared/state-layer-data.js';
     import { BodyStage3D } from './shared/scene3d.js';
 
     const PLANETS = ['☉', '☽', '☿', '♀', '♂', '♃', '♄', '♅', '♆', '⚶', '✦'];
     const store = createFivePanelStore();
+
+    // --- 多角色花名册 + 「在场」过滤管理 ---
+    const ROSTER_KEY = 'codex_roster_v1';
+    const makeDefaultRoster = () => ({
+      activeId: 'char_1',
+      chars: {
+        char_1: { id: 'char_1', name: '艾琳·瓦伦', present: true, state: structuredClone(store.state) }
+      }
+    });
+    let roster = makeDefaultRoster();
+    try {
+      const savedR = localStorage.getItem(ROSTER_KEY);
+      if (savedR) {
+        const parsedR = JSON.parse(savedR);
+        if (parsedR?.activeId && parsedR?.chars?.[parsedR.activeId]) {
+          roster = parsedR;
+          store.loadStateObject(roster.chars[roster.activeId].state, { silent: true });
+        }
+      }
+    } catch {}
+
+    function saveRosterLocal() {
+      if (roster.chars[roster.activeId]) {
+        roster.chars[roster.activeId].state = structuredClone(store.state);
+      }
+      try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch {}
+    }
+
+    function renderRosterBar() {
+      const sel = document.getElementById('rosterSelect');
+      const pBtn = document.getElementById('rosterPresentBtn');
+      const delBtn = document.getElementById('rosterDelBtn');
+      const entries = Object.values(roster.chars);
+      sel.innerHTML = entries.map(c => `<option value="${c.id}" ${c.id === roster.activeId ? 'selected' : ''}>${c.present ? '● ' : '○ '}${c.name}</option>`).join('');
+      const cur = roster.chars[roster.activeId];
+      pBtn.textContent = cur?.present ? '● 在场' : '○ 离场';
+      pBtn.classList.toggle('is-away', !cur?.present);
+      delBtn.style.display = entries.length > 1 ? 'inline-block' : 'none';
+    }
+
+    function switchRosterChar(id) {
+      if (!roster.chars[id] || id === roster.activeId) return;
+      saveRosterLocal();
+      roster.activeId = id;
+      store.loadStateObject(roster.chars[id].state, { silent: true });
+      previewUndressLevel = null;
+      saveRosterLocal();
+      renderAll();
+      if (typeof window.__codexPostSync === 'function') window.__codexPostSync();
+    }
+
+    function exportAllPresentPrompt(surfaceOnly = false, opts = {}) {
+      saveRosterLocal();
+      const presentChars = Object.values(roster.chars).filter(c => c.present);
+      if (!presentChars.length) return '[当前无在场角色状态]';
+      if (presentChars.length === 1 && presentChars[0].id === roster.activeId) {
+        return store.exportSTPrompt(surfaceOnly, { ...opts, charName: Object.keys(roster.chars).length > 1 ? presentChars[0].name : '' });
+      }
+      const curId = roster.activeId;
+      const curSnap = structuredClone(store.state);
+      const blocks = [];
+      presentChars.forEach((c, idx) => {
+        store.loadStateObject(c.state, { silent: true });
+        blocks.push(store.exportSTPrompt(surfaceOnly, {
+          ...opts,
+          blindInner: idx === 0 ? !!opts.blindInner : false,
+          charName: c.name
+        }));
+      });
+      store.loadStateObject(curSnap, { silent: true });
+      roster.activeId = curId;
+      return blocks.join('\n\n');
+    }
+
+    store.subscribe(() => saveRosterLocal());
 
     let appMode = 'player';     // 'player' | 'gm'
     let currentPanel = 'body';  // 'resume' | 'body' | 'bag' | 'psych' | 'outfit'
@@ -1047,11 +1156,14 @@
         </div>
         ${mods.length ? mods.map(m => {
           const visLbl = m.visibility === 'visible' ? '表·外显' : m.visibility === 'covered' ? '半·衣下' : '里·体内';
+          const aw = m.awareness || '未知';
+          const awCls = aw === '已知' ? 'is-known' : aw === '起疑' ? 'is-sus' : '';
           return `<div class="mod-row">
             <div style="flex:1">
               <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
                 <span class="tag t-lock">🔒 ${m.category}</span>
                 <span class="tag t-surf">${m.subSite} · ${visLbl}</span>
+                <button type="button" class="aware-btn ${awCls}" data-modaware="${m.id}" title="轻点切换本人知情度：未知 → 起疑 → 已知">本人${aw}</button>
                 <b>${m.name}</b>
               </div>
               <div style="margin-top:3px;color:var(--ink)">${m.detail}</div>
@@ -1061,6 +1173,49 @@
           </div>`;
         }).join('') : `<div style="font-size:10.5px;color:var(--ink-soft)">此处尚未施行永久解剖改造（点击「+ 施行改造」进入炼金施术台）</div>`}
       </div>`;
+
+      // 可选：确定性生理周期与魔导淫纹引擎（仅在总览与盆腔展示，关闭时零额外 Token）
+      if (z.id === 'ALL' || z.id === 'C') {
+        const ph = store.getPhysioSummary();
+        const phAwCls = ph.awareness === '已知' ? 'is-known' : ph.awareness === '起疑' ? 'is-sus' : '';
+        html += `<div class="folio-card" style="border-color:rgba(158,42,43,0.32)">
+          <div class="fc-head">
+            <span class="fc-title" style="color:var(--vermilion)">☽ 生理周期与魔导淫纹 <span class="fc-meta">${ph.enabled ? '· 已启用' : '· 未启用'}</span></span>
+            <button type="button" class="pool-chip ${ph.enabled ? 'is-on' : ''}" id="togglePhysioBtn">${ph.enabled ? '✦ 已开启' : '开启引擎'}</button>
+          </div>
+          ${ph.enabled ? `
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px">
+              <span><b>${ph.phase.name}</b>（第 ${ph.day}/28 天）</span>
+              <button type="button" class="ink-step" data-phday="1">+1天</button>
+              <button type="button" class="ink-step" data-phday="7">+7天</button>
+              <button type="button" class="ink-step" id="phXrayUterus" style="color:var(--vermilion)">✦ 子宫透视</button>
+            </div>
+            <div style="font-size:10px;color:var(--ink-soft)">${ph.phase.cue}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:2px">
+              <select class="ink-input" id="phTraitSel">${Object.keys(PHYSIO_CONFIG.traits).map(t => `<option value="${t}" ${t === ph.fertilityTrait ? 'selected' : ''}>体质：${t}</option>`).join('')}</select>
+              <select class="ink-input" id="phRateSel">${Object.entries(PHYSIO_CONFIG.rates).map(([k, v]) => `<option value="${k}" ${k === ph.rateMode ? 'selected' : ''}>倍率：${v.label}</option>`).join('')}</select>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;font-size:11px">
+              <span>宫内蓄积：<b>${ph.wombCharge}%</b></span>
+              <button type="button" class="ink-step" data-insem="少量">少量</button>
+              <button type="button" class="ink-step" data-insem="常量">内射结算</button>
+              <button type="button" class="ink-step" data-insem="大量">大量</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px">
+              <select class="ink-input" id="phGestSel" style="width:auto">${PHYSIO_CONFIG.gestationStages.map(st => `<option value="${st}" ${st === ph.gestationStage ? 'selected' : ''}>孕程：${st}</option>`).join('')}</select>
+              <button type="button" class="aware-btn ${phAwCls}" id="phAwareBtn" title="轻点切换三段式知情度">本人${ph.awareness}</button>
+              ${ph.gestationStage !== '未孕' ? `<span style="font-size:10px;color:var(--vermilion)">${ph.gestationWeeks}周</span>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;padding-top:5px;border-top:1px dashed rgba(74,51,34,0.2);font-size:11px">
+              <span>魔导淫纹：</span>
+              <select class="ink-input" id="phTattooStyle" style="width:auto">${Object.keys(PHYSIO_CONFIG.tattooStyles).map(st => `<option value="${st}" ${st === ph.tattooStyle ? 'selected' : ''}>${st}</option>`).join('')}</select>
+              <button type="button" class="ink-step" data-tatstep="-1">−1</button>
+              <b>Lv.${ph.tattooLevel}</b>
+              <button type="button" class="ink-step" data-tatstep="1">+1</button>
+            </div>
+          ` : `<div style="font-size:10.5px;color:var(--ink-soft)">关闭时零额外 Token；开启后启用 28 天确定性生理周期、受孕蓄积、三段式知情度（未知/起疑/已知）与 0–5 级魔导淫纹。</div>`}
+        </div>`;
+      }
 
       if (!isGM()) {
         html += `<button class="inner-fold-toggle" data-fold="body">
@@ -1142,6 +1297,32 @@
 
       ledger.innerHTML = html;
       ledger.querySelectorAll('input[data-gauge]').forEach(i => i.addEventListener('input', () => { store.setGauge(i.dataset.gauge, Number(i.value)); renderAll(); }));
+      ledger.querySelectorAll('[data-modaware]').forEach(b => b.addEventListener('click', () => { store.cycleBodyModAwareness(b.dataset.modaware); renderAll(); }));
+      const phToggle = ledger.querySelector('#togglePhysioBtn');
+      if (phToggle) phToggle.addEventListener('click', () => { store.setPhysio({ enabled: !store.state.body.physio.enabled }); renderAll(); });
+      ledger.querySelectorAll('[data-phday]').forEach(b => b.addEventListener('click', () => { store.advanceCycleDays(Number(b.dataset.phday)); renderAll(); showToast(`已推进 ${b.dataset.phday} 天`); }));
+      const phXray = ledger.querySelector('#phXrayUterus');
+      if (phXray) phXray.addEventListener('click', () => { selectZone('C'); syncXray('uterus'); showToast('子宫透视已启阵'); });
+      const phTrait = ledger.querySelector('#phTraitSel');
+      if (phTrait) phTrait.addEventListener('change', () => { store.setPhysio({ fertilityTrait: phTrait.value }); renderAll(); });
+      const phRate = ledger.querySelector('#phRateSel');
+      if (phRate) phRate.addEventListener('change', () => { store.setPhysio({ rateMode: phRate.value }); renderAll(); });
+      ledger.querySelectorAll('[data-insem]').forEach(b => b.addEventListener('click', () => { const g = store.recordInsemination(b.dataset.insem); renderAll(); showToast(`内射结算：宫内蓄积 +${g}%`); }));
+      const phGest = ledger.querySelector('#phGestSel');
+      if (phGest) phGest.addEventListener('change', () => { store.setPhysio({ gestationStage: phGest.value, gestationWeeks: phGest.value === '未孕' ? 0 : Math.max(1, store.state.body.physio.gestationWeeks || 1) }); renderAll(); });
+      const phAware = ledger.querySelector('#phAwareBtn');
+      if (phAware) phAware.addEventListener('click', () => {
+        const idx = AWARENESS_LEVELS.indexOf(store.state.body.physio.awareness || '未知');
+        store.setPhysio({ awareness: AWARENESS_LEVELS[(idx + 1) % AWARENESS_LEVELS.length] });
+        renderAll();
+      });
+      const phTattoo = ledger.querySelector('#phTattooStyle');
+      if (phTattoo) phTattoo.addEventListener('change', () => {
+        const st = phTattoo.value;
+        store.setPhysio({ tattooStyle: st, tattooLevel: st === '无' ? 0 : Math.max(1, store.state.body.physio.tattooLevel || 1) });
+        renderAll();
+      });
+      ledger.querySelectorAll('[data-tatstep]').forEach(b => b.addEventListener('click', () => { store.stepTattooLevel(Number(b.dataset.tatstep)); renderAll(); }));
       ledger.querySelectorAll('[data-gstep]').forEach(b => b.addEventListener('click', () => { store.setGauge(b.dataset.gid, store.state.body.gauges[b.dataset.gid] + Number(b.dataset.gstep)); renderAll(); }));
       ledger.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => { currentPageId = b.dataset.page; syncXray(); renderAll(); }));
       ledger.querySelectorAll('[data-track]').forEach(b => b.addEventListener('click', () => { store.setTrack(b.dataset.track, Number(b.dataset.lv)); syncXray(); renderAll(); }));
@@ -1651,6 +1832,7 @@
 
     function renderAll() {
       const cross = store.computeCrossEffects();
+      renderRosterBar();
       document.getElementById('stageOutfitChip').textContent = `着装：${cross.undressStage.label}`;
       document.getElementById('hypnoBadge').textContent = cross.activeHypnoCount;
       document.getElementById('openHypno').classList.toggle('has-active', cross.activeHypnoCount > 0);
@@ -1935,23 +2117,24 @@
       }
     });
 
-    // SillyTavern 导出弹窗（带实时字数与 Token 估算 + 防剧透视角约束）
+    // SillyTavern 导出弹窗（带实时字数与 Token 估算 + 防剧透视角约束 + 多角色在场合并）
     function renderST() {
       const c = document.getElementById('stCode');
       const blindWrap = document.getElementById('stBlindWrap');
       const blindInner = document.getElementById('stBlindInner').checked;
       blindWrap.style.display = stTab === 'full' ? 'flex' : 'none';
       let txt = '';
-      if (stTab === 'full') txt = store.exportSTPrompt(false, { blindInner });
-      else if (stTab === 'surface') txt = store.exportSTPrompt(true);
+      if (stTab === 'full') txt = exportAllPresentPrompt(false, { blindInner });
+      else if (stTab === 'surface') txt = exportAllPresentPrompt(true);
       else if (stTab === 'codex') txt = store.exportCodexLog();
       else txt = store.exportSpecJSON();
       c.textContent = txt;
       const chars = txt.length;
       const tokLow = Math.round(chars * (stTab === 'json' ? 0.55 : 0.85));
       const tokHigh = Math.round(chars * (stTab === 'json' ? 0.75 : 1.15));
+      const pCount = Object.values(roster.chars).filter(x => x.present).length;
       document.getElementById('stTokenMeta').textContent =
-        `当前导出：${chars} 字 · 约合 ${tokLow}–${tokHigh} tokens${stTab === 'full' ? '（已自动省略常态基线轨）' : ''}`;
+        `当前导出（${pCount}名在场）：${chars} 字 · 约合 ${tokLow}–${tokHigh} tokens${stTab === 'full' ? '（已自动省略常态基线轨）' : ''}`;
     }
     document.getElementById('stBlindInner').addEventListener('change', renderST);
     document.getElementById('openST').addEventListener('click', () => { renderST(); document.getElementById('stModal').classList.add('is-open'); });
@@ -1976,6 +2159,47 @@
     });
     document.getElementById('stReset').addEventListener('click', () => { store.resetAll(); previewUndressLevel = null; renderST(); renderAll(); showToast('已重置全部状态'); });
 
+    // 花名册交互绑定
+    document.getElementById('rosterSelect').addEventListener('change', (e) => switchRosterChar(e.target.value));
+    document.getElementById('rosterPresentBtn').addEventListener('click', () => {
+      const cur = roster.chars[roster.activeId];
+      if (!cur) return;
+      cur.present = !cur.present;
+      saveRosterLocal();
+      renderRosterBar();
+      if (typeof window.__codexPostSync === 'function') window.__codexPostSync();
+      showToast(cur.present ? `「${cur.name}」已标记为在场（纳入提示词注入）` : `「${cur.name}」已标记为离场（暂不占 Token）`);
+    });
+    document.getElementById('rosterAddBtn').addEventListener('click', () => {
+      const name = prompt('输入新角色姓名（例如：薇薇安 / 女骑士）：');
+      if (!name || !name.trim()) return;
+      saveRosterLocal();
+      const id = `char_${Date.now()}`;
+      const fresh = structuredClone(store.initial);
+      fresh.resume.versions['世俗表册'].surface.identity = `${name.trim()} · 新建角色档案`;
+      roster.chars[id] = { id, name: name.trim(), present: true, state: fresh };
+      roster.activeId = id;
+      store.loadStateObject(fresh, { silent: true });
+      saveRosterLocal();
+      renderAll();
+      if (typeof window.__codexPostSync === 'function') window.__codexPostSync();
+      showToast(`已新建角色「${name.trim()}」`);
+    });
+    document.getElementById('rosterDelBtn').addEventListener('click', () => {
+      const keys = Object.keys(roster.chars);
+      if (keys.length <= 1) return;
+      const curName = roster.chars[roster.activeId]?.name || '';
+      if (!confirm(`确定删除角色「${curName}」的档案吗？`)) return;
+      delete roster.chars[roster.activeId];
+      const nextId = Object.keys(roster.chars)[0];
+      roster.activeId = nextId;
+      store.loadStateObject(roster.chars[nextId].state, { silent: true });
+      saveRosterLocal();
+      renderAll();
+      if (typeof window.__codexPostSync === 'function') window.__codexPostSync();
+      showToast(`已删除「${curName}」`);
+    });
+
     // SillyTavern 原生插件双向桥接（独立打开时自动静默，仅在 ?st_embed=1 嵌入酒馆时启用）
     const isStEmbed = new URLSearchParams(location.search).get('st_embed') === '1' && window.parent !== window;
     if (isStEmbed) {
@@ -1983,18 +2207,21 @@
       let suppressPost = false;
       const postSync = () => {
         if (suppressPost) return;
+        saveRosterLocal();
         const blindInner = !!document.getElementById('stBlindInner')?.checked;
         window.parent.postMessage({
           type: 'codex:stateUpdated',
           payload: {
+            roster: structuredClone(roster),
             state: structuredClone(store.state),
             blindInner,
-            promptFull: store.exportSTPrompt(false, { blindInner: false }),
-            promptFullBlind: store.exportSTPrompt(false, { blindInner: true }),
-            promptSurface: store.exportSTPrompt(true)
+            promptFull: exportAllPresentPrompt(false, { blindInner: false }),
+            promptFullBlind: exportAllPresentPrompt(false, { blindInner: true }),
+            promptSurface: exportAllPresentPrompt(true)
           }
         }, '*');
       };
+      window.__codexPostSync = postSync;
       store.subscribe(postSync);
       document.getElementById('stBlindInner').addEventListener('change', postSync);
       window.addEventListener('message', (ev) => {
@@ -2006,7 +2233,14 @@
             if (typeof msg.blindInner === 'boolean') {
               document.getElementById('stBlindInner').checked = msg.blindInner;
             }
-            store.loadStateObject(msg.state || null, { silent: true });
+            if (msg.roster?.activeId && msg.roster?.chars?.[msg.roster.activeId]) {
+              roster = structuredClone(msg.roster);
+              store.loadStateObject(roster.chars[roster.activeId].state, { silent: true });
+            } else {
+              roster = makeDefaultRoster();
+              store.loadStateObject(msg.state || null, { silent: true });
+              roster.chars[roster.activeId].state = structuredClone(store.state);
+            }
             previewUndressLevel = null;
             renderAll();
             if (document.getElementById('stModal').classList.contains('is-open')) renderST();
@@ -2014,6 +2248,27 @@
             suppressPost = false;
           }
           postSync();
+        } else if (msg.type === 'st:applyDelta' && msg.text) {
+          const groups = parseDeltaBlock(msg.text);
+          const allNotes = [];
+          groups.forEach(g => {
+            if (g.charName) {
+              const matched = Object.values(roster.chars).find(c => c.name === g.charName || c.name.includes(g.charName));
+              if (matched) switchRosterChar(matched.id);
+            }
+            const curChar = roster.chars[roster.activeId];
+            g.ops.forEach(op => {
+              if (op.key === '在场' && curChar) {
+                curChar.present = op.val !== '否' && op.val !== 'false';
+                allNotes.push(`${curChar.name}:${curChar.present ? '在场' : '离场'}`);
+              }
+            });
+            allNotes.push(...store.applyDeltaOps(g.ops));
+          });
+          if (allNotes.length) {
+            renderAll();
+            showToast(`AI 自动同步：${allNotes.slice(0, 3).join('、')}`);
+          }
         } else if (msg.type === 'st:requestSync') {
           postSync();
         }

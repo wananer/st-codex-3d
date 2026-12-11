@@ -174,6 +174,79 @@ export const MARK_VISIBILITY = [
   { id: 'internal', label: '体内（永远里层）', short: '里·体内' }
 ];
 
+// 三段式知情度（承接“未知 → 起疑 → 已知”渐变演出）
+export const AWARENESS_LEVELS = ['未知', '起疑', '已知'];
+
+// 确定性生理周期与魔导淫纹引擎配置
+export const PHYSIO_CONFIG = {
+  phases: [
+    { name: '经期',   range: [1, 5],   factor: 0.08, cue: '小腹微坠易倦，言行偏克制怕冷' },
+    { name: '卵泡期', range: [6, 12],  factor: 0.9,  cue: '精力回升，思绪清明平稳' },
+    { name: '排卵期', range: [13, 16], factor: 10.0, cue: '感官敏锐、易受亲近牵引，受孕率骤升' },
+    { name: '黄体期', range: [17, 28], factor: 0.15, cue: '易疲倦、情绪偏敏感易起波澜' }
+  ],
+  traits: {
+    '普通': { mult: 1.0 },
+    '易孕': { mult: 1.45 },
+    '难孕': { mult: 0.45 },
+    '不孕': { mult: 0 }
+  },
+  rates: {
+    realistic: { label: '写实 0.5×', mult: 0.5 },
+    standard:  { label: '标准 1.0×', mult: 1.0 },
+    erotic:    { label: '浓厚 2.0×', mult: 2.0 }
+  },
+  gestationStages: ['未孕', '疑似着床', '确认期', '初期反应', '孕中期', '孕晚期'],
+  gestationCues: {
+    '未孕': '',
+    '疑似着床': '体内微有燥热异样，尚未显形；本人未察觉时言行如常',
+    '确认期': '偶感轻度乏力或小腹微闷；起疑或已知时会下意识护腹留力',
+    '初期反应': '易倦嗜睡、对气味敏感反胃，心绪起伏加大',
+    '孕中期': '小腹渐显、腰带收紧，步态与重心悄然变化',
+    '孕晚期': '腹隆沉重、易疲惫喘息，行动明显受限'
+  },
+  tattooStyles: {
+    '无':   '未刻印',
+    '开花': '花蕾蔓藤孕育向（放大排卵与着床倾向）',
+    '堕落': '黑桃棘纹留存向（放大快感滞留与敏锐度）',
+    '圣翼': '光羽圣徽温顺向（柔化抗拒与羞耻底线）',
+    '隶属': '心锁缠链顺从向（强化口令响应与服从）'
+  }
+};
+
+// AI 极简行级增量更新协议（供 SillyTavern 自动同步使用，剥离后零历史 Token 污染）
+export const DELTA_CONTRACT_PROMPT = [
+  '【状态自动同步协议】若本轮剧情引起角色状态实质变化，请在回复最末尾附极简标签 <状态变动>...</状态变动>（无变化则完全省略；单行一项，严禁输出无关字段）：',
+  '可选行：负荷=+10或65｜敏感=+15或80｜衣装=着装整齐/脱外套/脱上衣/脱裙裤/全脱｜濡湿=描述｜唤醒暗示=名称｜解除暗示=名称｜潜伏暗示=名称｜暴露=知情者|事项|途径｜推进天数=1｜本轮内射=少量/常量/大量｜淫纹=样式,+1（每次最多升1级）｜知情=未知/起疑/已知｜在场=是/否（多角色可用 [人物.姓名] 开头）。'
+].join('\n');
+
+// 纯函数：解析 AI 回复中的 <状态变动>...</状态变动> 为结构化指令组
+export function parseDeltaBlock(text) {
+  if (!text || typeof text !== 'string') return [];
+  const matches = [...text.matchAll(/<状态变动>([\s\S]*?)<\/状态变动>/g)];
+  if (!matches.length) return [];
+  const groups = [];
+  matches.forEach(m => {
+    let cur = { charName: null, ops: [] };
+    groups.push(cur);
+    m[1].split(/\r?\n/).forEach(rawLine => {
+      const line = rawLine.trim();
+      if (!line) return;
+      const charMatch = line.match(/^\[(?:人物|角色|监测人物)[.·:：](.+?)\]$/);
+      if (charMatch) {
+        cur = { charName: charMatch[1].trim(), ops: [] };
+        groups.push(cur);
+        return;
+      }
+      const kv = line.match(/^([^=＝:：]+?)\s*[=＝:：]\s*(.+)$/);
+      if (kv) {
+        cur.ops.push({ key: kv[1].trim(), val: kv[2].trim() });
+      }
+    });
+  });
+  return groups.filter(g => g.ops.length > 0);
+}
+
 export const EXPOSURE_TRIGGERS = ['目击', '搜查', '脱衣', '体液外溢', '说漏嘴', '读心术', '主动公开'];
 
 // 永久「☤ 躯壳改造术」配置（4 类术式 × 细部挂载点 × 范例模板）
@@ -454,7 +527,20 @@ export function createFivePanelStore() {
       trackMeta: {},    // { cap, src, rev }
       chips: {},
       customChips: {},
-      markVisibility: { 'M:项圈印': 'visible', 'W:发光魔纹': 'covered' }
+      markVisibility: { 'M:项圈印': 'visible', 'W:发光魔纹': 'covered' },
+      // 可选：确定性生理周期与魔导淫纹引擎（默认关闭，开启后参与计算与导出）
+      physio: {
+        enabled: false,
+        cycleDay: 14,
+        fertilityTrait: '普通',
+        rateMode: 'standard',
+        wombCharge: 0,
+        gestationStage: '未孕',
+        gestationWeeks: 0,
+        awareness: '未知',
+        tattooStyle: '无',
+        tattooLevel: 0
+      }
     },
 
     // 10.3 背包（表栏 + 里栏带 risk 暴露条件）
@@ -592,6 +678,10 @@ export function createFivePanelStore() {
         // 补齐新增轨道与词条组默认兜底（确保旧 localStorage 存档平滑升级）
         state.localSigils ||= structuredClone(initial.localSigils);
         state.bodyMods ||= [];
+        state.body.physio = { ...structuredClone(initial.body.physio), ...(state.body.physio || {}) };
+        state.bodyMods.forEach(m => {
+          if (!m.awareness) m.awareness = m.visibility === 'visible' ? '已知' : m.visibility === 'covered' ? '起疑' : '未知';
+        });
         TRACKS.forEach(t => {
           if (state.body.tracks[t.id] === undefined) state.body.tracks[t.id] = initial.body.tracks[t.id];
           if (!state.body.trackMeta[t.id]) state.body.trackMeta[t.id] = structuredClone(initial.body.trackMeta[t.id]);
@@ -1011,8 +1101,9 @@ export function createFivePanelStore() {
     },
 
     // --- 永久「☤ 躯壳改造术」操作 ---
-    addBodyMod({ zoneId, subSite, category, name, detail, visibility = 'internal', sideEffect = '' }) {
+    addBodyMod({ zoneId, subSite, category, name, detail, visibility = 'internal', sideEffect = '', awareness = '' }) {
       if (!name?.trim() || !detail?.trim()) return false;
+      const defaultAware = visibility === 'visible' ? '已知' : visibility === 'covered' ? '起疑' : '未知';
       const mod = {
         id: `mod_${Date.now()}`,
         zoneId,
@@ -1021,6 +1112,7 @@ export function createFivePanelStore() {
         name: name.trim(),
         detail: detail.trim(),
         visibility, // 'visible' | 'covered' | 'internal'
+        awareness: AWARENESS_LEVELS.includes(awareness) ? awareness : defaultAware,
         sideEffect: sideEffect.trim() || '无额外外显破绽',
         when: `第 ${state.body.counters.c_all} 次记档`,
         irreversible: true
@@ -1037,12 +1129,193 @@ export function createFivePanelStore() {
       notify();
       return true;
     },
+    cycleBodyModAwareness(id) {
+      const m = (state.bodyMods || []).find(x => x.id === id);
+      if (!m) return;
+      const curIdx = AWARENESS_LEVELS.indexOf(m.awareness || '未知');
+      m.awareness = AWARENESS_LEVELS[(curIdx + 1) % AWARENESS_LEVELS.length];
+      notify();
+    },
     removeBodyMod(id) {
       state.bodyMods = (state.bodyMods || []).filter(m => m.id !== id);
       notify();
     },
     getBodyMods(zoneId = null) {
       return (state.bodyMods || []).filter(m => !zoneId || m.zoneId === zoneId);
+    },
+
+    // --- 确定性生理周期与魔导淫纹引擎 ---
+    getPhysioSummary() {
+      const p = state.body.physio || initial.body.physio;
+      const day = Math.max(1, Math.min(28, Number(p.cycleDay) || 14));
+      const phase = PHYSIO_CONFIG.phases.find(ph => day >= ph.range[0] && day <= ph.range[1]) || PHYSIO_CONFIG.phases[2];
+      const rate = PHYSIO_CONFIG.rates[p.rateMode] || PHYSIO_CONFIG.rates.standard;
+      const trait = PHYSIO_CONFIG.traits[p.fertilityTrait] || PHYSIO_CONFIG.traits['普通'];
+      const tattooDesc = p.tattooStyle && p.tattooStyle !== '无' && p.tattooLevel > 0
+        ? `${p.tattooStyle}·Lv.${p.tattooLevel}（${PHYSIO_CONFIG.tattooStyles[p.tattooStyle] || ''}）`
+        : '';
+      return {
+        ...p,
+        day,
+        phase,
+        rate,
+        trait,
+        gestationCue: PHYSIO_CONFIG.gestationCues[p.gestationStage] || '',
+        tattooDesc
+      };
+    },
+    setPhysio(patch) {
+      state.body.physio = { ...(state.body.physio || structuredClone(initial.body.physio)), ...patch };
+      if (patch.cycleDay !== undefined) {
+        const d = ((Math.round(Number(patch.cycleDay) || 1) - 1) % 28 + 28) % 28 + 1;
+        state.body.physio.cycleDay = d;
+        const ph = PHYSIO_CONFIG.phases.find(x => d >= x.range[0] && d <= x.range[1]);
+        if (ph) state.body.surface.cycle = `${ph.name}（第 ${d}/28 天）`;
+      }
+      if (patch.tattooLevel !== undefined) {
+        state.body.physio.tattooLevel = Math.max(0, Math.min(5, Math.round(Number(patch.tattooLevel) || 0)));
+      }
+      notify();
+    },
+    advanceCycleDays(days = 1) {
+      const n = Math.max(1, Math.round(Number(days) || 1));
+      const p = state.body.physio;
+      p.cycleDay = ((p.cycleDay - 1 + n) % 28) + 1;
+      const ph = PHYSIO_CONFIG.phases.find(x => p.cycleDay >= x.range[0] && p.cycleDay <= x.range[1]);
+      if (ph) state.body.surface.cycle = `${ph.name}（第 ${p.cycleDay}/28 天）`;
+      if (p.gestationStage !== '未孕') {
+        p.gestationWeeks = Math.round((p.gestationWeeks + n / 7) * 10) / 10;
+        if (p.gestationWeeks >= 28) p.gestationStage = '孕晚期';
+        else if (p.gestationWeeks >= 14) p.gestationStage = '孕中期';
+        else if (p.gestationWeeks >= 6) p.gestationStage = '初期反应';
+        else if (p.gestationWeeks >= 3) p.gestationStage = '确认期';
+      } else if (p.wombCharge >= 100 && p.fertilityTrait !== '不孕') {
+        p.gestationStage = '疑似着床';
+        p.gestationWeeks = 1;
+      } else if (p.wombCharge > 0) {
+        p.wombCharge = Math.max(0, p.wombCharge - n * 15);
+      }
+      markChange('physio:day', '时间推进', `+${n}天`);
+      notify();
+    },
+    recordInsemination(amount = '常量') {
+      const p = state.body.physio;
+      const sum = this.getPhysioSummary();
+      const amtMult = amount === '大量' ? 1.5 : amount === '少量' ? 0.6 : 1.0;
+      const tattooBonus = (p.tattooStyle === '开花' || p.tattooStyle === '圣翼') ? (1 + p.tattooLevel * 0.18) : 1.0;
+      const gain = Math.round(10 * sum.phase.factor * sum.trait.mult * sum.rate.mult * amtMult * tattooBonus);
+      p.wombCharge = Math.min(100, (p.wombCharge || 0) + gain);
+      if (p.wombCharge >= 100 && p.gestationStage === '未孕' && p.fertilityTrait !== '不孕') {
+        p.gestationStage = '疑似着床';
+        p.gestationWeeks = 1;
+      }
+      markChange('physio:womb', '生理结算', `留存+${gain}%`);
+      notify();
+      return gain;
+    },
+    stepTattooLevel(delta = 1, style = null) {
+      const p = state.body.physio;
+      if (style && PHYSIO_CONFIG.tattooStyles[style]) p.tattooStyle = style;
+      // 严禁跳级：单次最多升降 1 级
+      const clamped = Math.max(-1, Math.min(1, Math.round(Number(delta) || 0)));
+      p.tattooLevel = Math.max(0, Math.min(5, (p.tattooLevel || 0) + clamped));
+      if (p.tattooLevel === 0) p.tattooStyle = '无';
+      else if (p.tattooStyle === '无') p.tattooStyle = '隶属';
+      markChange('physio:tattoo', '淫纹', `${p.tattooStyle} Lv.${p.tattooLevel}`);
+      notify();
+    },
+
+    // --- 应用 AI 增量更新指令组（来自 <状态变动>）---
+    applyDeltaOps(ops = []) {
+      const summary = [];
+      const applyNum = (cur, raw) => {
+        const s = String(raw).trim();
+        if (/^[+-]\d+/.test(s)) return cur + Number(s);
+        const n = Number(s.replace(/[^\d.-]/g, ''));
+        return Number.isFinite(n) ? n : cur;
+      };
+      const findHypnoByName = (q) => HYPNO_MODES.find(m => m.name === q || m.name.includes(q) || q.includes(m.name));
+
+      ops.forEach(({ key, val }) => {
+        if (key === '负荷' || key === '躯壳负荷') {
+          const next = Math.max(0, Math.min(100, Math.round(applyNum(state.body.gauges.g_all_fatigue ?? 0, val))));
+          state.body.gauges.g_all_fatigue = next;
+          markChange('gauge:g_all_fatigue', 'AI同步');
+          summary.push(`负荷→${next}%`);
+        } else if (key === '敏感' || key === '整体敏感') {
+          const next = Math.max(0, Math.min(100, Math.round(applyNum(state.body.gauges.g_all_arousal ?? 0, val))));
+          state.body.gauges.g_all_arousal = next;
+          markChange('gauge:g_all_arousal', 'AI同步');
+          summary.push(`敏感→${next}%`);
+        } else if (key === '衣装' || key === '着装') {
+          const st = UNDRESS_STAGES.find(u => u.label === val || u.label.includes(val) || val.includes(u.label));
+          if (st) {
+            state.outfit.undressLevel = st.level;
+            markChange('outfit:undress', 'AI同步', st.label);
+            summary.push(`衣装→${st.label}`);
+          }
+        } else if (key === '濡湿' || key === '干湿') {
+          state.outfit.wetness = val;
+          markChange('outfit:wet', 'AI同步');
+          summary.push(`濡湿→${val}`);
+        } else if (key === '唤醒暗示' || key === '施加暗示') {
+          const hm = findHypnoByName(val);
+          if (hm) {
+            if (!state.psych.hypnosis.activeIds.includes(hm.id)) state.psych.hypnosis.activeIds.push(hm.id);
+            state.psych.hypnosis.dormantIds = (state.psych.hypnosis.dormantIds || []).filter(x => x !== hm.id);
+            summary.push(`唤醒「${hm.name}」`);
+          }
+        } else if (key === '解除暗示') {
+          const hm = findHypnoByName(val);
+          if (hm) {
+            state.psych.hypnosis.activeIds = state.psych.hypnosis.activeIds.filter(x => x !== hm.id);
+            state.psych.hypnosis.dormantIds = (state.psych.hypnosis.dormantIds || []).filter(x => x !== hm.id);
+            summary.push(`解除「${hm.name}」`);
+          }
+        } else if (key === '潜伏暗示') {
+          const hm = findHypnoByName(val);
+          if (hm) {
+            if (!state.psych.hypnosis.activeIds.includes(hm.id)) state.psych.hypnosis.activeIds.push(hm.id);
+            state.psych.hypnosis.dormantIds ||= [];
+            if (!state.psych.hypnosis.dormantIds.includes(hm.id)) state.psych.hypnosis.dormantIds.push(hm.id);
+            summary.push(`潜伏「${hm.name}」`);
+          }
+        } else if (key === '暴露') {
+          const [who, field, how] = val.split(/[|｜]/).map(x => x.trim());
+          if (who && field) {
+            state.exposure.unshift({ id: `e_${Date.now()}_${Math.random()}`, who, field, when: `第 ${state.body.counters.c_all} 次记档`, how: how || '目击' });
+            summary.push(`暴露:${field}`);
+          }
+        } else if (key === '推进天数') {
+          const d = Math.max(1, Math.round(Number(val) || 1));
+          state.body.physio.enabled = true;
+          this.advanceCycleDays(d);
+          summary.push(`推进+${d}天`);
+        } else if (key === '本轮内射') {
+          state.body.physio.enabled = true;
+          const amt = val.includes('大') ? '大量' : val.includes('少') ? '少量' : '常量';
+          const g = this.recordInsemination(amt);
+          summary.push(`内射结算(+${g}%)`);
+        } else if (key === '淫纹') {
+          state.body.physio.enabled = true;
+          const parts = val.split(/[,，\s]+/).filter(Boolean);
+          let st = null; let dl = 0;
+          parts.forEach(pt => {
+            if (PHYSIO_CONFIG.tattooStyles[pt]) st = pt;
+            else if (/^[+-]?\d+$/.test(pt)) dl = Number(pt);
+          });
+          if (st === '无') { state.body.physio.tattooStyle = '无'; state.body.physio.tattooLevel = 0; }
+          else this.stepTattooLevel(dl || 1, st);
+          summary.push(`淫纹→${state.body.physio.tattooStyle}Lv.${state.body.physio.tattooLevel}`);
+        } else if (key === '知情' || key === '孕情知情') {
+          if (AWARENESS_LEVELS.includes(val)) {
+            state.body.physio.awareness = val;
+            summary.push(`知情→${val}`);
+          }
+        }
+      });
+      if (summary.length) notify();
+      return summary;
     },
     setDependency(val) { state.psych.hypnosis.dependency = Math.max(0, Math.min(100, Math.round(val))); notify(); },
     toggleWorldSwitch(id) {
@@ -1090,6 +1363,10 @@ export function createFivePanelStore() {
         Object.assign(fresh, parsed);
         fresh.localSigils ||= structuredClone(initial.localSigils);
         fresh.bodyMods ||= [];
+        fresh.body.physio = { ...structuredClone(initial.body.physio), ...(fresh.body.physio || {}) };
+        fresh.bodyMods.forEach(m => {
+          if (!m.awareness) m.awareness = m.visibility === 'visible' ? '已知' : m.visibility === 'covered' ? '起疑' : '未知';
+        });
         fresh.turnChanges ||= {};
         fresh.psych.commonSenseRules ||= structuredClone(initial.psych.commonSenseRules);
         fresh.psych.obedienceOrders ||= structuredClone(initial.psych.obedienceOrders);
@@ -1139,8 +1416,8 @@ export function createFivePanelStore() {
       const vital = this.getVitalSummary();
       const lines = [
         surfaceOnly
-          ? `[表层公开状态 · ${state.resume.activeVersion}]`
-          : `[角色状态 · ${state.resume.activeVersion}]`
+          ? `[表层公开状态${opts.charName ? ` · ${opts.charName}` : ''} · ${state.resume.activeVersion}]`
+          : `[角色状态${opts.charName ? ` · ${opts.charName}` : ''} · ${state.resume.activeVersion}]`
       ];
       if (!surfaceOnly && opts.blindInner) {
         lines.push('【叙事视角约束】以下里层底录、潜伏暗示与体内隐藏改造仅作后台事实参考，角色本人当前受认知遮蔽完全不知情；在未被明确触发或当面揭穿前，严禁提前自曝或暗示。');
@@ -1167,6 +1444,17 @@ export function createFivePanelStore() {
         if (notableTracks.length) lines.push(`  └ 显著躯壳维度：${notableTracks.join('；')}`);
         const muts = state.body.chips.cg_mutation || [];
         if (muts.length) lines.push(`  └ 深层异变：${muts.join('、')}`);
+        if (state.body.physio?.enabled) {
+          const ph = this.getPhysioSummary();
+          const phParts = [`周期=${ph.phase.name}(第${ph.day}/28天·${ph.phase.cue})`];
+          if (ph.gestationStage !== '未孕') {
+            phParts.push(`孕程=${ph.gestationStage}(${ph.gestationWeeks}周·本人${ph.awareness}${ph.gestationCue ? `·${ph.gestationCue}` : ''})`);
+          } else if (ph.wombCharge > 0) {
+            phParts.push(`宫内留存=${ph.wombCharge}%`);
+          }
+          if (ph.tattooDesc) phParts.push(`魔导淫纹=${ph.tattooDesc}`);
+          lines.push(`  └ 生理与淫纹：${phParts.join('；')}`);
+        }
       }
       if (cross.exposedBagInner.length) {
         lines.push(`【背包】随身：${state.bag.surface.map(x => x.name).join('、')} ｜ 已转表藏物：${cross.exposedBagInner.map(x => x.name).join('、')}`);
@@ -1223,7 +1511,8 @@ export function createFivePanelStore() {
         lines.push('【永久躯壳改造（🔒不可自愈）】');
         exportMods.forEach(m => {
           const visLbl = m.visibility === 'visible' ? '表·外显' : m.visibility === 'covered' ? '半·衣下' : '里·体内';
-          lines.push(`  - ${m.subSite}[${m.category}·${visLbl}] ${m.name}：${m.detail}（破绽：${m.sideEffect}）`);
+          const awLbl = m.awareness ? `·本人${m.awareness}` : '';
+          lines.push(`  - ${m.subSite}[${m.category}·${visLbl}${awLbl}] ${m.name}：${m.detail}（破绽：${m.sideEffect}）`);
         });
       }
       return lines.join('\n');
