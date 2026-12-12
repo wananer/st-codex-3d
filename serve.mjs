@@ -17,7 +17,7 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-  const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  const rel = urlPath === '/' ? 'demo-d-codex.html' : urlPath.replace(/^\/+/, '');
   const full = path.resolve(ROOT, rel);
   if (!full.startsWith(ROOT)) {
     res.writeHead(403); res.end('Forbidden'); return;
